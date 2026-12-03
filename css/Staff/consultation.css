@@ -184,6 +184,12 @@
     min-width: 0;
 }
 
+.clinic-pass-form,
+.clinic-referral-form,
+.clinic-incident-form {
+    margin-bottom: 18px;
+}
+
 .consultation-form-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -198,6 +204,22 @@
 
 .consultation-field.full-width {
     grid-column: 1 / -1;
+}
+
+.consultation-checkbox-field input[type="checkbox"] {
+    display: block;
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    margin: 0;
+    padding: 0;
+    accent-color: #2563eb;
+    cursor: pointer;
+}
+
+.consultation-checkbox-field label {
+    margin-bottom: 8px;
 }
 
 .consultation-field label {
@@ -289,6 +311,14 @@
     border-top: 1px solid #e9edf3;
 }
 
+.clinic-referral-form .consultation-form-footer,
+.clinic-incident-form .consultation-form-footer {
+    justify-content: flex-start;
+    margin-top: 14px;
+    padding-top: 0;
+    border-top: 0;
+}
+
 .consultation-form-footer p {
     margin: 0 auto 0 0;
     color: #64748b;
@@ -311,6 +341,7 @@
     font-size: 13px;
     font-weight: 600;
     line-height: 1.4;
+    text-align: center;
     text-decoration: none;
     cursor: pointer;
     transition: background 0.2s ease, border-color 0.2s ease,
@@ -429,6 +460,59 @@
 .consultation-search-button:hover {
     background: #1d4ed8;
     border-color: #1d4ed8;
+}
+
+.clinic-pass-form .consultation-submit,
+.clinic-operations-search .consultation-search-button {
+    min-width: 150px;
+}
+
+.clinic-operations-search:not(.has-search-clear) {
+    grid-template-columns: minmax(0, 1fr) 150px;
+}
+
+.consultation-panel .inventory-stock-table {
+    min-width: 1080px;
+}
+
+.inventory-stock-table th:nth-child(4),
+.inventory-stock-table td:nth-child(4) {
+    min-width: 340px;
+}
+
+.inventory-stock-table th:last-child,
+.inventory-stock-table td:last-child {
+    min-width: 110px;
+}
+
+.inventory-adjustment-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px;
+    align-items: center;
+    gap: 8px;
+    min-width: 320px;
+}
+
+.inventory-adjustment-form select,
+.inventory-adjustment-form input,
+.inventory-adjustment-form button {
+    width: 100%;
+    min-width: 0;
+    min-height: 42px;
+}
+
+.inventory-adjustment-form input[name="adjust_qty"] {
+    text-align: center;
+}
+
+.inventory-adjustment-form button,
+.inventory-delete-form .consultation-reset {
+    min-width: 84px;
+    text-align: center;
+}
+
+.inventory-delete-form .consultation-reset {
+    width: 100%;
 }
 
 .consultation-reset-link {
@@ -898,6 +982,12 @@
         font-size: 16px;
     }
 }
+
+@media (max-width: 560px) {
+    .clinic-operations-search:not(.has-search-clear) {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
 /* TEMPORARY DESIGN TEST */
 .consultation-stats {
     display: grid !important;
@@ -925,5 +1015,109 @@
 @media (max-width: 768px) {
     .consultation-stats {
         grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    }
+}
+
+.clinic-pass-entry-heading {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: start;
+    gap: 18px 24px;
+}
+
+.clinic-pass-entry-heading h2,
+.clinic-pass-section-heading h2 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.clinic-pass-entry-heading p,
+.clinic-pass-section-heading p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+.clinic-pass-add-details {
+    grid-column: 2;
+    grid-row: 1;
+    justify-self: end;
+}
+
+.clinic-pass-add-details[open] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+    padding-top: 20px;
+    border-top: 1px solid #e5eaf0;
+}
+
+.clinic-pass-add-details > summary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 10px 18px;
+    color: #ffffff;
+    background: #2878b8;
+    border: 1px solid #2878b8;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    list-style: none;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.clinic-pass-add-details > summary::-webkit-details-marker {
+    display: none;
+}
+
+.clinic-pass-add-details > summary:hover {
+    background: #1f659d;
+    border-color: #1f659d;
+    transform: translateY(-1px);
+}
+
+.clinic-pass-add-details > summary:focus-visible {
+    outline: 3px solid rgba(40, 120, 184, 0.25);
+    outline-offset: 3px;
+}
+
+.clinic-pass-add-details[open] > summary {
+    margin-bottom: 18px;
+}
+
+.clinic-pass-section-heading {
+    margin-bottom: 18px;
+}
+
+.clinic-pass-data-panel .consultation-table-wrap {
+    margin: 0;
+}
+
+.clinic-pass-return-form {
+    margin-top: 8px;
+}
+
+@media (max-width: 560px) {
+    .clinic-pass-entry-heading {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .clinic-pass-add-details,
+    .clinic-pass-add-details[open] {
+        grid-column: 1;
+        grid-row: auto;
+        justify-self: stretch;
+    }
+
+    .clinic-pass-add-details > summary {
+        width: 100%;
     }
 }

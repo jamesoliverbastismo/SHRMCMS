@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/student_helper.php';
+require_once __DIR__ . '/student_profile_photo.php';
 requireStudentSession();
 
 require_once __DIR__ . '/../db.php';
@@ -18,12 +19,48 @@ $student = findLinkedStudent(
     $sessionEmail,
     'id, student_id_no, fullname, age, gender, course_year, contact, email, created_at'
 );
-$message = trim((string)($_GET['message'] ?? ''));
-$messageType = ($_GET['type'] ?? '') === 'error' ? 'error' : 'success';
 
 if ($student) {
     $username = $student['fullname'];
 }
+
+if (empty($_SESSION['student_profile_photo_csrf'])) {
+    $_SESSION['student_profile_photo_csrf'] = bin2hex(random_bytes(32));
+}
+$csrfToken = $_SESSION['student_profile_photo_csrf'];
+
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    ($_POST['action'] ?? '') === 'upload_profile_photo'
+) {
+    $submittedToken = $_POST['csrf_token'] ?? '';
+    $message = '';
+    $messageType = 'error';
+
+    if (!is_string($submittedToken) || !hash_equals($csrfToken, $submittedToken)) {
+        $message = 'Invalid form submission. Please refresh and try again.';
+    } elseif (!$student) {
+        $message = 'Your account is not linked to a student profile.';
+    } else {
+        $uploadError = '';
+        $photoFile = $_FILES['profile_photo'] ?? [];
+        if (
+            is_array($photoFile) &&
+            saveStudentProfilePhoto($photoFile, (string)$student['student_id_no'], $uploadError)
+        ) {
+            header('Location: student_profile.php?message=' . urlencode('Profile photo updated successfully.'));
+            exit();
+        }
+        $message = $uploadError !== '' ? $uploadError : 'The profile photo upload is invalid.';
+    }
+} else {
+    $message = trim((string)($_GET['message'] ?? ''));
+    $messageType = ($_GET['type'] ?? '') === 'error' ? 'error' : 'success';
+}
+
+$profilePhotoUrl = studentProfilePhotoUrl(
+    $student ? (string)$student['student_id_no'] : ''
+);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -32,7 +69,11 @@ if ($student) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Profile | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student_Dashboard/student-dashboard.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
 </head>
 
 <body class="student-dashboard-body">
@@ -44,7 +85,7 @@ if ($student) {
                 <img src="../../image/logo2.png" alt="SHRCMS Logo">
                 <div class="student-brand-text">
                     <strong>SHRCMS</strong>
-                    <span>Student Health Record &amp; Clinic Management System</span>
+                    <span>Student Health Record</span>
                 </div>
             </div>
 
@@ -78,6 +119,7 @@ if ($student) {
             </nav>
 
             <div class="student-sidebar-bottom">
+                <?php require __DIR__ . '/sidebar-profile.php'; ?>
                 <a href="../logout.php" class="student-nav-link student-logout" onclick="return confirm('Are you sure you want to log out?');">
                     <span class="nav-icon"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span>
                     <span>Log Out</span>
@@ -89,17 +131,14 @@ if ($student) {
         <main class="student-main">
             <header class="student-header">
                 <div class="student-header-title">
+                    <nav class="portal-page-breadcrumb" aria-label="Breadcrumb">
+                        <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">My Profile</span>
+                    </nav>
                     <h1>My Profile</h1>
                     <p>View your personal student information and account details.</p>
                 </div>
 
-                <div class="student-profile">
-                    <div class="student-avatar"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></div>
-                    <div class="student-profile-info">
-                        <strong><?= e($username) ?></strong>
-                        <span>Student</span>
-                    </div>
-                </div>
+                <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
             </header>
 
             <section class="student-content">
@@ -108,6 +147,31 @@ if ($student) {
                     <div style="padding: 12px; border-radius: 6px; margin-bottom: 20px; background: <?= $messageType === 'error' ? '#fee2e2' : '#dcfce7' ?>; color: <?= $messageType === 'error' ? '#dc2626' : '#166534' ?>;">
                         <?= e($message) ?>
                     </div>
+                <?php endif; ?>
+
+                <?php if ($student): ?>
+                    <section class="student-panel student-profile-photo-panel">
+                        <h2>Student Profile Photo</h2>
+                        <p>Upload a JPG, PNG, or WebP photo up to 5 MB. It will appear across your student pages.</p>
+                        <div class="student-profile-photo-content">
+                            <div class="student-profile-photo-preview">
+                                <?php if ($profilePhotoUrl !== null): ?>
+                                    <img src="<?= e($profilePhotoUrl) ?>" alt="Current profile photo">
+                                <?php else: ?>
+                                    <img src="../../image/icon-profile.svg" alt="" aria-hidden="true">
+                                <?php endif; ?>
+                            </div>
+                            <form class="student-profile-photo-form" method="POST"
+                                  action="student_profile.php" enctype="multipart/form-data">
+                                <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
+                                <input type="hidden" name="action" value="upload_profile_photo">
+                                <input type="file" id="profile_photo" name="profile_photo"
+                                       accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                       aria-label="Choose a profile photo" required>
+                                <button type="submit" class="student-profile-photo-button">Upload Photo</button>
+                            </form>
+                        </div>
+                    </section>
                 <?php endif; ?>
 
                 <section class="student-panel">

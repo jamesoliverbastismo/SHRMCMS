@@ -4,6 +4,7 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 session_start();
+require_once __DIR__ . '/staff_profile_photo.php';
 if (!empty($_SESSION['must_change_password'])) {
     header('Location: ../change_initial_password.php');
     exit();
@@ -11,13 +12,13 @@ if (!empty($_SESSION['must_change_password'])) {
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
-rbacRequireRole(['Staff', 'Administrator'], '../login.php');
+rbacRequireRole(['Staff'], '../login.php');
 
 if (
     !isset($_SESSION['admin_logged_in']) ||
     $_SESSION['admin_logged_in'] !== true ||
     !isset($_SESSION['user_role']) ||
-    !in_array($_SESSION['user_role'], ['Staff', 'Administrator'], true)
+    $_SESSION['user_role'] !== 'Staff'
 ) {
     header('Location: ../login.php');
     exit();
@@ -62,6 +63,7 @@ if (empty($_SESSION['medicine_csrf'])) {
 
 $csrfToken = $_SESSION['medicine_csrf'];
 $username = $_SESSION['admin_username'] ?? 'Clinic Staff';
+$profilePhotoUrl = staffProfilePhotoUrl();
 
 $message = trim((string)($_GET['message'] ?? ''));
 $messageType = ($_GET['type'] ?? '') === 'error' ? 'error' : 'success';
@@ -377,9 +379,15 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Medicine &amp; Medical Supply Inventory - SHRCMS</title>
 
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261115-staff-admin-alignment">
-    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
+    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261122-buttons-final">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/staff-dashboard.js?v=20261201-staff-header-controls" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
 <body class="staff-dashboard-body">
@@ -389,53 +397,46 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
             <div>
                 <h2>SHRCMS</h2>
-                <p>Clinic Management</p>
+                <p>Student Health Record</p>
             </div>
         </a>
 
-        <p class="sidebar-label">MAIN MENU</p>
+        <p class="sidebar-label">STAFF MENU</p>
 
         <nav class="staff-nav">
             <a href="staff_dashboard.php"><span><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"></span> Dashboard</a>
             <a href="clinic_consultation.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Clinic Consultation</a>
+            <a href="student_profiles.php"><span><img class="ui-icon" src="../../image/icon-student.svg" alt="" aria-hidden="true"></span> Student Profiles</a>
             <a href="clinic_operations.php?view=passes"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Clinic Passes</a>
-            <a href="clinic_operations.php?view=referrals"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Referrals</a>
-            <a href="clinic_operations.php?view=incidents"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Incidents</a>
             <a href="health_documentation.php"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Health Documentation</a>
             <a href="medical_examinations.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medical Examinations</a>
             <a href="scan_medical_certificate.php"><span><img class="ui-icon" src="../../image/icon-certificate.svg" alt="" aria-hidden="true"></span> Verify Certificate</a>
-            <a href="medicine_inventory.php">
+            <a href="medicine_inventory.php" class="active">
                 <span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medicine Inventory
             </a>
 
             <p class="sidebar-label">REPORTS</p>
             <a href="clinic_reports.php"><span><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"></span> Clinic Reports</a>
-            <a href="../logout.php" class="logout-link"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
+            <?php if (($_SESSION['user_role'] ?? '') === 'Staff'): ?>
+                <a href="staff_profile.php"><span><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span> My Profile</a>
+            <?php endif; ?>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
         </nav>
 
-        <div class="sidebar-bottom">
-            <p>Student Health Record</p>
-            <small>Clinic Management System</small>
-        </div>
     </aside>
 
     <main class="staff-main">
         <header class="staff-header">
             <div>
-                <p class="page-eyebrow">CLINIC INVENTORY &amp; SUPPLIES</p>
-                <h1>Medicine &amp; Medical Supply Inventory</h1>
-                <p class="header-subtitle">
-                    Monitor medicine and medical supply stock levels, stock-in/stock-out adjustments, and expiration dates. For inventory tracking only—does not automate medication prescribing.
+                <p class="staff-page-breadcrumb">
+                    <span>Pages</span>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page">Medicine &amp; Medical Supply Inventory</span>
                 </p>
+                <h1>Medicine &amp; Medical Supply Inventory</h1>
             </div>
-
-            <div class="staff-user">
-                <img src="../../image/logo2.png" alt="Staff profile">
-                <div>
-                    <strong><?= e($username) ?></strong>
-                    <span>Clinic Staff</span>
-                </div>
-            </div>
+            <?php require __DIR__ . '/staff-header-controls.php'; ?>
         </header>
 
         <?php if ($message !== ''): ?>
@@ -639,7 +640,7 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
             </form>
 
             <div class="consultation-table-wrap">
-                <table class="consultation-table">
+                <table class="consultation-table inventory-stock-table">
                     <thead>
                         <tr>
                             <th>Item Details</th>
@@ -695,7 +696,7 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <form method="POST" action="medicine_inventory.php" style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+                                        <form method="POST" action="medicine_inventory.php" class="inventory-adjustment-form">
                                             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="action" value="adjust_stock">
                                             <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">
@@ -703,13 +704,13 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
                                                 <option value="in">Stock In (+)</option>
                                                 <option value="out">Stock Out (-)</option>
                                             </select>
-                                            <input type="number" name="adjust_qty" min="1" value="1" style="width:70px;" aria-label="Adjustment quantity">
-                                            <input type="text" name="note" maxlength="120" placeholder="Note" style="width:110px;" aria-label="Adjustment note">
+                                            <input type="number" name="adjust_qty" min="1" value="1" aria-label="Adjustment quantity">
+                                            <input type="text" name="note" maxlength="120" placeholder="Note" aria-label="Adjustment note">
                                             <button type="submit" class="consultation-search-button">Apply</button>
                                         </form>
                                     </td>
                                     <td>
-                                        <form method="POST" action="medicine_inventory.php" onsubmit="return confirm('Remove this inventory item?');">
+                                        <form method="POST" action="medicine_inventory.php" class="inventory-delete-form" onsubmit="return confirm('Remove this inventory item?');">
                                             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="action" value="delete_medicine">
                                             <input type="hidden" name="id" value="<?= (int)$item['id'] ?>">

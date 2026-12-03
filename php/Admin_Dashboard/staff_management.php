@@ -15,6 +15,7 @@ if (
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
+require_once __DIR__ . '/admin_profile_photo.php';
 rbacRequireRole(['Administrator'], '../login.php');
 $conn->set_charset('utf8mb4');
 
@@ -86,6 +87,8 @@ $error_msg = '';
 $search = trim($_GET['search'] ?? '');
 $editing_staff = null;
 $username = $_SESSION['admin_username'] ?? 'Administrator';
+$adminProfilePhotoUrl = adminProfilePhotoUrl();
+$adminProfileInitials = adminProfileInitials($username);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $token = $_POST['csrf_token'] ?? '';
@@ -282,9 +285,17 @@ $teacher_result = $conn->query(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Staff Management | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261115-admin-menu-cleanup">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261128-admin-profile-photo">
     <link rel="stylesheet" href="../../css/Admin/staff-management.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261127-role-menu-labels">
+    <link rel="stylesheet" href="../../css/Admin/admin-header.css?v=20261201-shared-admin-header">
+    <link rel="stylesheet" href="../../css/Admin/admin-cards.css?v=20261201-sidebar-states">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
 <body class="admin-dashboard-body">
@@ -294,16 +305,18 @@ $teacher_result = $conn->query(
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
             <div>
                 <h3>SHRCMS</h3>
-                <p>Clinic Management</p>
+                <p>Student Health Record &amp; Clinic Management</p>
             </div>
         </div>
 
         <nav aria-label="Administrator navigation">
-            <a href="admin_dashboard.php"><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"> Dashboard</a>
+            <p class="admin-nav-label">ADMIN MENU</p>
+            <a href="admin_dashboard.php"><img class="ui-icon" src="../../image/icon-dashboard.svg?v=20261201-grid-icon" alt="" aria-hidden="true"> Dashboard</a>
             <a href="user_management.php"><img class="ui-icon" src="../../image/icon-users.svg" alt="" aria-hidden="true"> User Accounts</a>
             <a href="staff_management.php" class="active" aria-current="page"><img class="ui-icon" src="../../image/icon-staff.svg" alt="" aria-hidden="true"> Staff Management</a>
             <a href="system_reports.php"><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"> System Reports</a>
             <a href="system_settings.php"><img class="ui-icon" src="../../image/icon-settings.svg" alt="" aria-hidden="true"> Security &amp; Settings</a>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
             <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?')">
                 <img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout
             </a>
@@ -311,20 +324,10 @@ $teacher_result = $conn->query(
     </aside>
 
     <main class="admin-main-content">
-        <header class="admin-header-bar">
-            <div>
-                <h2>Staff Management</h2>
-                <p class="staff-page-subtitle">Manage your campus clinic personnel.</p>
-            </div>
-
-            <div class="admin-profile-info">
-                <img src="../../image/logo2.png" alt="Administrator profile">
-                <div class="admin-profile-text">
-                    <h4><?= e($username) ?></h4>
-                    <p>Administrator</p>
-                </div>
-            </div>
-        </header>
+        <?php
+        $adminHeaderTitle = 'Staff Management';
+        require __DIR__ . '/admin_header.php';
+        ?>
 
         <div class="admin-dashboard-container">
             <?php if ($success_html !== ''): ?>

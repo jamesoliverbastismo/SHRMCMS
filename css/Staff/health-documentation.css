@@ -190,6 +190,10 @@
     transition: background .2s, border-color .2s;
 }
 
+.hd-header-add-button {
+    margin-top: 10px;
+}
+
 .hd-button-primary {
     background: #315c3b;
     color: #fff;
@@ -531,11 +535,47 @@
     }
 }
 
-.status-badge { padding: 4px 8px; border-radius: 4px; font-weight: bold; font-size: 11px; display: inline-block; }
-        .status-Pending { background: #fef08a; color: #854d0e; }
-        .status-Approved { background: #bfdbfe; color: #1e40af; }
-        .status-Completed { background: #bbf7d0; color: #166534; }
-        .status-Rejected { background: #fecaca; color: #991b1b; }
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 6px 10px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-weight: 800;
+    font-size: 11px;
+}
+
+.status-Pending {
+    background: #FFF4DA;
+    color: #8A6417;
+    border-color: #F3D89B;
+}
+
+.status-Approved,
+.status-Completed {
+    background: #EFF9F6;
+    color: #117B78;
+    border-color: #A9DDD8;
+    box-shadow: 0 5px 14px rgba(21, 158, 154, 0.10);
+}
+
+.status-Approved::before,
+.status-Completed::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #159E9A;
+    box-shadow: 0 0 0 3px rgba(21, 158, 154, 0.12);
+}
+
+.status-Rejected {
+    background: #FDEBEC;
+    color: #A63C39;
+    border-color: #E8B7B5;
+}
         .med-cert-form { background: #f8fafc; border: 1px solid #cbd5e1; padding: 12px; border-radius: 6px; margin-top: 8px; }
         .med-cert-form input, .med-cert-form textarea { width: 100%; margin-bottom: 8px; padding: 6px; border: 1px solid #cbd5e1; border-radius: 4px; }
 

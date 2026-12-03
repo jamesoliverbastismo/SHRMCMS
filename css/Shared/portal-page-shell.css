@@ -1,0 +1,1043 @@
+html body.admin-dashboard-body .admin-sidebar-profile,
+html body.student-dashboard-body .student-sidebar-profile,
+html body.teacher-dashboard-body .teacher-sidebar-profile {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+    margin-bottom: 12px;
+    padding: 0 8px;
+    color: #fff;
+}
+
+html body.admin-dashboard-body .admin-sidebar-profile,
+html body.teacher-dashboard-body .teacher-sidebar-profile {
+    margin-top: auto;
+}
+
+html body.admin-dashboard-body .admin-sidebar-avatar,
+html body.student-dashboard-body .student-sidebar-avatar,
+html body.teacher-dashboard-body .teacher-sidebar-avatar {
+    display: grid;
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+    overflow: hidden;
+    place-items: center;
+    border-radius: 50%;
+    background: #dcecf7;
+    color: #10283b;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+html body.admin-dashboard-body .admin-sidebar-avatar img,
+html body.student-dashboard-body .student-sidebar-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+html body.admin-dashboard-body .admin-sidebar-copy,
+html body.student-dashboard-body .student-sidebar-copy,
+html body.teacher-dashboard-body .teacher-sidebar-copy {
+    display: block;
+    min-width: 0;
+}
+
+html body.admin-dashboard-body .admin-sidebar-copy strong,
+html body.admin-dashboard-body .admin-sidebar-copy > span,
+html body.student-dashboard-body .student-sidebar-copy strong,
+html body.student-dashboard-body .student-sidebar-copy > span,
+html body.teacher-dashboard-body .teacher-sidebar-copy strong,
+html body.teacher-dashboard-body .teacher-sidebar-copy > span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+html body.admin-dashboard-body .admin-sidebar-copy strong,
+html body.student-dashboard-body .student-sidebar-copy strong,
+html body.teacher-dashboard-body .teacher-sidebar-copy strong {
+    color: #fff;
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+html body.admin-dashboard-body .admin-sidebar-copy > span,
+html body.student-dashboard-body .student-sidebar-copy > span,
+html body.teacher-dashboard-body .teacher-sidebar-copy > span {
+    margin-top: 2px;
+    color: #c4d6e4;
+    font-size: 10px;
+}
+
+html body.admin-dashboard-body .admin-sidebar nav a.logout-link {
+    margin-top: 0;
+    padding-top: 10px;
+    border-top: 0;
+    border-radius: 4px;
+}
+
+html body.student-dashboard-body .student-sidebar-bottom {
+    gap: 8px;
+}
+
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout {
+    margin-top: 0;
+    border-radius: 4px;
+}
+
+html body.admin-dashboard-body .admin-main-content {
+    width: auto;
+    min-height: calc(100vh - 40px);
+    margin: 20px 20px 20px 270px;
+    padding: 0 20px 20px;
+    border: 1px solid #dce5ed;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 7px 22px rgba(16, 40, 59, 0.05);
+}
+
+html body.admin-dashboard-body .admin-header-bar {
+    position: relative;
+    top: auto;
+    width: calc(100% + 40px);
+    margin: 0 -20px 20px;
+    padding: 20px;
+    border: 0;
+    border-radius: 4px;
+    background: #082b61;
+    box-shadow: none;
+}
+
+html body.admin-dashboard-body .admin-header-bar h1,
+html body.admin-dashboard-body .admin-header-bar h2,
+html body.admin-dashboard-body .admin-header-bar .admin-profile-info {
+    color: #fff;
+}
+
+html body.admin-dashboard-body .admin-header-bar .admin-profile-info {
+    display: none;
+}
+
+html body.admin-dashboard-body .admin-page-eyebrow {
+    color: #64d1ca;
+}
+
+html body.admin-dashboard-body .admin-dashboard-container,
+html body.admin-dashboard-body .um-content,
+html body.admin-dashboard-body .settings-content {
+    max-width: none;
+    margin: 0;
+    padding: 0 0 20px;
+    gap: 20px;
+}
+
+html body.admin-dashboard-body .admin-dashboard-container > section,
+html body.admin-dashboard-body .um-content > section,
+html body.admin-dashboard-body .settings-content > section {
+    min-width: 0;
+    padding: 0 18px 18px;
+    border: 1px solid #dce5ed;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 5px 18px rgba(16, 40, 59, 0.04);
+}
+
+html body.admin-dashboard-body .admin-dashboard-container > .admin-operations-grid {
+    padding-top: 18px;
+}
+
+html body.admin-dashboard-body .admin-dashboard-section-heading,
+html body.admin-dashboard-body .admin-section-title,
+html body.admin-dashboard-body .admin-main-content [class*="section-heading"],
+html body.admin-dashboard-body .admin-main-content [class*="panel-heading"],
+html body.admin-dashboard-body .admin-main-content .um-heading {
+    padding: 14px 18px;
+    border-radius: 4px;
+    background: #082b61;
+    color: #fff;
+}
+
+html body.admin-dashboard-body .admin-dashboard-section-heading {
+    margin: 0 -18px 18px;
+}
+
+html body.admin-dashboard-body .admin-main-content .um-heading {
+    margin: -22px -22px 18px;
+    padding: 14px 22px;
+}
+
+html body.admin-dashboard-body .admin-dashboard-section-heading h2,
+html body.admin-dashboard-body .admin-dashboard-section-heading p,
+html body.admin-dashboard-body .admin-main-content [class*="section-heading"] h2,
+html body.admin-dashboard-body .admin-main-content [class*="section-heading"] p,
+html body.admin-dashboard-body .admin-main-content [class*="panel-heading"] h2,
+html body.admin-dashboard-body .admin-main-content [class*="panel-heading"] h3,
+html body.admin-dashboard-body .admin-main-content [class*="panel-heading"] p {
+    color: #fff;
+}
+
+html body.admin-dashboard-body .admin-main-content .admin-page-subtitle {
+    color: #52647a;
+}
+
+html body.admin-dashboard-body .admin-header-bar .admin-page-subtitle {
+    color: #d3e2f2;
+}
+
+html body.admin-dashboard-body .admin-sidebar nav .admin-nav-label {
+    width: 100%;
+    margin: 0 0 8px;
+    padding: 0 12px;
+    color: #91add1;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    line-height: 1.4;
+    text-align: center;
+}
+
+html body.admin-dashboard-body .admin-dashboard-section-heading .admin-text-link {
+    color: #9be4df;
+}
+
+html body.admin-dashboard-body .admin-main-content [class*="-card"],
+html body.admin-dashboard-body .admin-main-content [class*="-panel"],
+html body.admin-dashboard-body .admin-main-content .admin-dashboard-container > section {
+    border-radius: 4px;
+}
+
+html body.admin-dashboard-body .admin-main-content button,
+html body.admin-dashboard-body .admin-main-content input[type="button"],
+html body.admin-dashboard-body .admin-main-content input[type="submit"],
+html body.admin-dashboard-body .admin-main-content input[type="reset"],
+html body.admin-dashboard-body .admin-main-content [class*="button"],
+html body.admin-dashboard-body .admin-main-content [class$="-btn"] {
+    border-radius: 4px;
+}
+
+html body.student-dashboard-body .student-main {
+    min-height: calc(100vh - 40px);
+    margin: 20px 20px 20px calc(var(--student-sidebar-width) + 20px);
+    border: 1px solid #dce5ed !important;
+    border-radius: 4px !important;
+    background: #fff;
+    box-shadow: 0 7px 22px rgba(16, 40, 59, 0.05);
+}
+
+html body.student-dashboard-body .student-header {
+    position: relative;
+    top: auto;
+    border: 0 !important;
+    border-radius: 4px !important;
+    background: #082b61;
+    box-shadow: none;
+}
+
+html body.student-dashboard-body .student-header-title h1,
+html body.student-dashboard-body .student-profile-info strong {
+    color: #fff;
+}
+
+html body.student-dashboard-body .student-header-title p,
+html body.student-dashboard-body .student-profile-info span {
+    color: #d3e2f2;
+}
+
+html body.student-dashboard-body .student-header .student-profile {
+    display: none;
+}
+
+html body.student-dashboard-body .student-content {
+    max-width: none;
+    padding: 22px;
+}
+
+html body.student-dashboard-body .student-section-heading,
+html body.student-dashboard-body .student-panel-heading,
+html body.student-dashboard-body .student-medical-heading,
+html body.student-dashboard-body .student-main [class*="section-heading"],
+html body.student-dashboard-body .student-main [class*="panel-heading"] {
+    border-radius: 4px !important;
+    background: #082b61;
+    color: #fff;
+}
+
+html body.student-dashboard-body .student-section-heading {
+    padding: 14px 18px;
+}
+
+html body.student-dashboard-body .student-section-heading h2,
+html body.student-dashboard-body .student-section-heading p,
+html body.student-dashboard-body .student-panel-heading h2,
+html body.student-dashboard-body .student-panel-heading p,
+html body.student-dashboard-body .student-medical-heading h2,
+html body.student-dashboard-body .student-medical-heading p {
+    color: #fff;
+}
+
+html body.student-dashboard-body .student-welcome {
+    border: 0 !important;
+    border-radius: 4px !important;
+    background: #082b61;
+    color: #fff;
+}
+
+html body.student-dashboard-body .student-welcome .student-eyebrow {
+    color: #64d1ca;
+}
+
+html body.student-dashboard-body .student-welcome h2,
+html body.student-dashboard-body .student-welcome p {
+    color: #fff;
+}
+
+html body.student-dashboard-body .student-main [class*="-card"]:not(#shrcms-border-reset),
+html body.student-dashboard-body .student-main [class*="-panel"]:not(#shrcms-border-reset) {
+    border: 1px solid #dce5ed !important;
+    border-radius: 4px !important;
+    background: #fff;
+    box-shadow: 0 5px 16px rgba(16, 40, 59, 0.05);
+}
+
+html body.student-dashboard-body .student-main button,
+html body.student-dashboard-body .student-main input[type="button"],
+html body.student-dashboard-body .student-main input[type="submit"],
+html body.student-dashboard-body .student-main input[type="reset"],
+html body.student-dashboard-body .student-main [class*="button"],
+html body.student-dashboard-body .student-main .student-view-link,
+html body.student-dashboard-body .student-sidebar .student-logout {
+    border-radius: 4px !important;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link {
+    border-radius: 4px;
+    transition: background-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link:hover {
+    background: #123966;
+    color: #fff;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link.active {
+    background: #183d6e;
+    box-shadow: inset 0 -3px 0 #64d1ca;
+    color: #fff;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link.active:hover {
+    background: #214d7d;
+}
+
+html body.teacher-dashboard-body .teacher-main {
+    min-height: calc(100vh - 40px);
+    margin: 20px 20px 20px 270px;
+    border: 1px solid #dce5ed;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 7px 22px rgba(16, 40, 59, 0.05);
+}
+
+html body.teacher-dashboard-body .teacher-header {
+    border: 0;
+    border-radius: 4px;
+    background: #082b61;
+}
+
+html body.teacher-dashboard-body .teacher-header h1,
+html body.teacher-dashboard-body .teacher-profile strong {
+    color: #fff;
+}
+
+html body.teacher-dashboard-body .teacher-eyebrow {
+    color: #64d1ca;
+}
+
+html body.teacher-dashboard-body .teacher-header p,
+html body.teacher-dashboard-body .teacher-profile small {
+    color: #d3e2f2;
+}
+
+html body.teacher-dashboard-body .teacher-header .teacher-profile {
+    display: none;
+}
+
+html body.teacher-dashboard-body .teacher-content {
+    width: 100%;
+    max-width: none;
+    padding: 22px;
+}
+
+html body.teacher-dashboard-body .teacher-welcome {
+    border-radius: 4px;
+    background: #082b61;
+}
+
+html body.teacher-dashboard-body .teacher-summary .teacher-stat-card,
+html body.teacher-dashboard-body .teacher-records-panel,
+html body.teacher-dashboard-body .teacher-empty-assignment {
+    border-radius: 4px;
+}
+
+html body.teacher-dashboard-body .teacher-panel-heading {
+    border: 0;
+    border-radius: 4px;
+    background: #082b61;
+}
+
+html body.teacher-dashboard-body .teacher-panel-heading h2,
+html body.teacher-dashboard-body .teacher-panel-heading p {
+    color: #fff;
+}
+
+html body.teacher-dashboard-body .teacher-main button,
+html body.teacher-dashboard-body .teacher-main input[type="button"],
+html body.teacher-dashboard-body .teacher-main input[type="submit"],
+html body.teacher-dashboard-body .teacher-main input[type="reset"],
+html body.teacher-dashboard-body .teacher-main [class*="button"],
+html body.teacher-dashboard-body .teacher-main [class$="-button"],
+html body.teacher-dashboard-body .teacher-search-form a {
+    border-radius: 4px;
+}
+
+html body.teacher-dashboard-home-body .teacher-search-form {
+    padding-top: 12px;
+}
+
+html body.admin-dashboard-body .admin-sidebar nav a.logout-link,
+html body.student-dashboard-body .student-sidebar .student-logout,
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    background: #183d6e;
+    color: #fff;
+    text-decoration: none;
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+}
+
+html body.admin-dashboard-body .admin-sidebar nav a.logout-link:hover,
+html body.admin-dashboard-body .admin-sidebar nav a.logout-link:focus-visible,
+html body.student-dashboard-body .student-sidebar .student-logout:hover,
+html body.student-dashboard-body .student-sidebar .student-logout:focus-visible,
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout:hover,
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout:focus-visible {
+    border-color: #ef4444;
+    background: #b42332;
+    color: #fff;
+}
+
+html body.admin-dashboard-body .admin-main-content button[class*="delete"],
+html body.admin-dashboard-body .admin-main-content button[class*="danger"],
+html body.admin-dashboard-body .admin-main-content button[class*="revoke"],
+html body.admin-dashboard-body .admin-main-content button[class*="remove"],
+html body.admin-dashboard-body .admin-main-content button[class*="exit"],
+html body.admin-dashboard-body .admin-main-content a[class*="exit"],
+html body.student-dashboard-body .student-main button[class*="delete"],
+html body.student-dashboard-body .student-main button[class*="danger"],
+html body.student-dashboard-body .student-main button[class*="remove"],
+html body.student-dashboard-body .student-main button[class*="exit"],
+html body.student-dashboard-body .student-main a[class*="exit"],
+html body.teacher-dashboard-body .teacher-main button[class*="delete"],
+html body.teacher-dashboard-body .teacher-main button[class*="danger"],
+html body.teacher-dashboard-body .teacher-main button[class*="remove"],
+html body.teacher-dashboard-body .teacher-main button[class*="exit"],
+html body.teacher-dashboard-body .teacher-main a[class*="exit"] {
+    border-color: #b42332;
+    background: #b42332;
+    color: #fff;
+}
+
+html body.admin-dashboard-body .admin-main-content button[class*="delete"]:hover,
+html body.admin-dashboard-body .admin-main-content button[class*="danger"]:hover,
+html body.admin-dashboard-body .admin-main-content button[class*="revoke"]:hover,
+html body.admin-dashboard-body .admin-main-content button[class*="remove"]:hover,
+html body.admin-dashboard-body .admin-main-content button[class*="exit"]:hover,
+html body.admin-dashboard-body .admin-main-content a[class*="exit"]:hover,
+html body.student-dashboard-body .student-main button[class*="delete"]:hover,
+html body.student-dashboard-body .student-main button[class*="danger"]:hover,
+html body.student-dashboard-body .student-main button[class*="remove"]:hover,
+html body.student-dashboard-body .student-main button[class*="exit"]:hover,
+html body.student-dashboard-body .student-main a[class*="exit"]:hover,
+html body.teacher-dashboard-body .teacher-main button[class*="delete"]:hover,
+html body.teacher-dashboard-body .teacher-main button[class*="danger"]:hover,
+html body.teacher-dashboard-body .teacher-main button[class*="remove"]:hover,
+html body.teacher-dashboard-body .teacher-main button[class*="exit"]:hover,
+html body.teacher-dashboard-body .teacher-main a[class*="exit"]:hover {
+    border-color: #8f1d2c;
+    background: #8f1d2c;
+    color: #fff;
+}
+
+@media (max-width: 760px) {
+    html body.admin-dashboard-body .admin-main-content,
+    html body.student-dashboard-body .student-main,
+    html body.teacher-dashboard-body .teacher-main {
+        width: auto;
+        min-height: auto;
+        margin: 12px;
+    }
+
+    html body.admin-dashboard-body .admin-main-content {
+        padding: 0 12px 12px;
+    }
+
+    html body.admin-dashboard-body .admin-header-bar {
+        width: calc(100% + 24px);
+        margin: 0 -12px 16px;
+        padding: 16px 12px;
+    }
+
+    html body.admin-dashboard-body .admin-dashboard-container,
+    html body.admin-dashboard-body .um-content,
+    html body.admin-dashboard-body .settings-content {
+        padding-bottom: 12px;
+    }
+
+    html body.admin-dashboard-body .admin-dashboard-container > section,
+    html body.admin-dashboard-body .um-content > section,
+    html body.admin-dashboard-body .settings-content > section {
+        padding-right: 14px;
+        padding-bottom: 14px;
+        padding-left: 14px;
+    }
+
+    html body.admin-dashboard-body .admin-dashboard-section-heading {
+        margin-right: -14px;
+        margin-left: -14px;
+        padding: 13px 14px;
+    }
+
+    html body.student-dashboard-body .student-content,
+    html body.teacher-dashboard-body .teacher-content {
+        padding: 16px;
+    }
+}
+
+html body.student-dashboard-body .student-sidebar,
+html body.teacher-dashboard-body .teacher-sidebar {
+    background: #fff !important;
+    box-shadow: 0 4px 18px rgba(16, 40, 59, 0.045);
+    color: #172b3a;
+}
+
+html body.student-dashboard-body .student-brand,
+html body.teacher-dashboard-body .teacher-brand {
+    border-color: #e7edf3;
+    color: #10283b;
+}
+
+html body.student-dashboard-body .student-brand-text strong,
+html body.teacher-dashboard-body .teacher-brand strong {
+    color: #10283b;
+}
+
+html body.student-dashboard-body .student-brand-text span,
+html body.teacher-dashboard-body .teacher-brand small,
+html body.student-dashboard-body .student-nav-label,
+html body.teacher-dashboard-body .teacher-nav-label {
+    color: #8795a5;
+}
+
+html body.student-dashboard-body .student-sidebar .ui-icon,
+html body.teacher-dashboard-body .teacher-nav-link img {
+    filter: none;
+    opacity: 0.78;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link,
+html body.teacher-dashboard-body .teacher-navigation .teacher-nav-link {
+    min-height: 43px;
+    padding: 10px 12px;
+    border: 1px solid transparent;
+    border-left: 3px solid transparent;
+    border-radius: 9px !important;
+    background: transparent !important;
+    color: #526579 !important;
+    font-size: 12px;
+    font-weight: 500;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link:hover,
+html body.teacher-dashboard-body .teacher-navigation .teacher-nav-link:hover {
+    transform: translateX(2px);
+    background: #f4f8fb !important;
+    color: #10283b !important;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link.active,
+html body.teacher-dashboard-body .teacher-navigation .teacher-nav-link.active {
+    border-left-color: #159e9a;
+    background: #eaf4fc !important;
+    color: #10283b !important;
+    font-weight: 700;
+}
+
+html body.student-dashboard-body .student-navigation .student-nav-link.active:hover,
+html body.teacher-dashboard-body .teacher-navigation .teacher-nav-link.active:hover {
+    background: #eaf4fc !important;
+}
+
+html body.student-dashboard-body .student-sidebar-profile,
+html body.teacher-dashboard-body .teacher-sidebar-profile {
+    margin: auto 0 8px;
+    padding: 9px;
+    border: 1px solid #e7edf3;
+    border-radius: 10px;
+    background: #f8fafc;
+    color: #526579;
+}
+
+html body.student-dashboard-body .student-sidebar-copy strong,
+html body.teacher-dashboard-body .teacher-sidebar-copy strong {
+    color: #10283b;
+}
+
+html body.student-dashboard-body .student-sidebar-copy > span,
+html body.teacher-dashboard-body .teacher-sidebar-copy > span {
+    color: #718096;
+}
+
+html body.teacher-dashboard-body .teacher-sidebar-note {
+    border-color: #e7edf3;
+}
+
+html body.teacher-dashboard-body .teacher-sidebar-note strong {
+    color: #10283b;
+}
+
+html body.teacher-dashboard-body .teacher-sidebar-note span {
+    color: #718096;
+}
+
+html body.student-dashboard-body .student-sidebar .student-logout,
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout {
+    margin-top: 0;
+    border-radius: 9px !important;
+    background: transparent !important;
+    color: #526579 !important;
+}
+
+html body.student-dashboard-body .student-sidebar .student-logout:hover,
+html body.student-dashboard-body .student-sidebar .student-logout:focus-visible,
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout:hover,
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout:focus-visible {
+    border-color: #ef4444;
+    background: #b42332 !important;
+    color: #fff !important;
+}
+
+html body.student-dashboard-body .student-sidebar .student-logout:hover .ui-icon,
+html body.teacher-dashboard-body .teacher-nav-link.teacher-logout:hover img {
+    filter: brightness(0) invert(1);
+}
+
+html body.student-dashboard-body .student-main:not(#shrcms-border-reset),
+html body.teacher-dashboard-body .teacher-main {
+    min-height: calc(100vh - 36px);
+    margin: 18px 20px 18px calc(var(--student-sidebar-width, 250px) + 20px);
+    padding: 0 24px 24px;
+    border: 1px solid #e7edf3 !important;
+    border-radius: 20px !important;
+    background: #f5f8fb !important;
+    box-shadow: 0 8px 28px rgba(16, 40, 59, 0.045);
+}
+
+html body.teacher-dashboard-body .teacher-main {
+    margin-left: 270px;
+}
+
+html body.student-dashboard-body .student-header,
+html body.teacher-dashboard-body .teacher-header {
+    position: relative;
+    top: auto;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+    min-height: 58px;
+    margin: 0 -24px 16px;
+    padding: 16px 24px 12px;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    text-align: left;
+}
+
+html body.student-dashboard-body .student-header-title {
+    grid-column: auto;
+    justify-self: start;
+    min-width: 0;
+    text-align: left;
+}
+
+html body.student-dashboard-body .student-header-title h1,
+html body.teacher-dashboard-body .teacher-header h1 {
+    margin: 0;
+    color: #10283b !important;
+    font-size: clamp(19px, 2vw, 23px);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.2;
+}
+
+html body.student-dashboard-body .student-header-title p,
+html body.teacher-dashboard-body .teacher-header p {
+    margin: 5px 0 0;
+    color: #718096 !important;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+html body.student-dashboard-body .student-header .student-profile,
+html body.teacher-dashboard-body .teacher-header .teacher-profile {
+    display: none !important;
+}
+
+html body.student-dashboard-body .portal-page-breadcrumb,
+html body.teacher-dashboard-body .portal-page-breadcrumb {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin: 0 0 3px;
+    color: #8795a5;
+    font-size: 9px;
+    line-height: 1.4;
+}
+
+html body.student-dashboard-body .portal-page-breadcrumb [aria-current="page"],
+html body.teacher-dashboard-body .portal-page-breadcrumb [aria-current="page"] {
+    color: #526579;
+}
+
+html body.student-dashboard-body .student-content,
+html body.teacher-dashboard-body .teacher-content {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+}
+
+html body.student-dashboard-body .student-main [class*="-card"]:not(#shrcms-border-reset),
+html body.student-dashboard-body .student-main [class*="-panel"]:not(#shrcms-border-reset),
+html body.teacher-dashboard-body .teacher-main .teacher-stat-card,
+html body.teacher-dashboard-body .teacher-main .teacher-records-panel,
+html body.teacher-dashboard-body .teacher-main .teacher-empty-assignment {
+    border: 1px solid #e7edf3 !important;
+    border-radius: 14px !important;
+    background-color: #fff;
+    box-shadow: 0 4px 16px rgba(16, 40, 59, 0.035);
+}
+
+html body.student-dashboard-body .student-main .student-welcome,
+html body.teacher-dashboard-body .teacher-main .teacher-welcome {
+    border-radius: 16px !important;
+    background: #10283b !important;
+    box-shadow: none;
+}
+
+html body.student-dashboard-body .student-main .student-panel-heading,
+html body.student-dashboard-body .student-main .student-medical-heading,
+html body.teacher-dashboard-body .teacher-main .teacher-panel-heading {
+    border-radius: 14px 14px 0 0 !important;
+    background: #f4f8fb !important;
+}
+
+html body.student-dashboard-body .student-main .student-panel-heading h2,
+html body.student-dashboard-body .student-main .student-medical-heading h2,
+html body.teacher-dashboard-body .teacher-main .teacher-panel-heading h2 {
+    color: #10283b !important;
+}
+
+html body.student-dashboard-body .student-main .student-panel-heading p,
+html body.student-dashboard-body .student-main .student-medical-heading p,
+html body.teacher-dashboard-body .teacher-main .teacher-panel-heading p {
+    color: #718096 !important;
+}
+
+html body.student-dashboard-body .student-main [class*="table-container"]:not(#shrcms-border-reset),
+html body.student-dashboard-body .student-main [class*="table-wrap"]:not(#shrcms-border-reset) {
+    overflow-x: auto;
+    border: 1px solid #e7edf3 !important;
+    border-radius: 12px !important;
+    background: #fff;
+}
+
+html body.student-dashboard-body .student-main table th:not(#shrcms-border-reset),
+html body.student-dashboard-body .student-main table td:not(#shrcms-border-reset) {
+    border-bottom: 1px solid #edf2f7 !important;
+}
+
+html body.student-dashboard-body .student-main table th {
+    background: #f4f8fb;
+    color: #526579;
+}
+
+html body.student-dashboard-body .student-main input:not([type="search"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="image"]),
+html body.student-dashboard-body .student-main select,
+html body.student-dashboard-body .student-main textarea,
+html body.teacher-dashboard-body .teacher-main input:not([type="search"]):not([type="hidden"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="range"]):not([type="color"]):not([type="image"]),
+html body.teacher-dashboard-body .teacher-main select,
+html body.teacher-dashboard-body .teacher-main textarea {
+    border-radius: 9px !important;
+}
+
+html body.student-dashboard-body .student-content input[type="search"],
+html body.teacher-dashboard-body .teacher-content input[type="search"] {
+    min-height: 40px;
+    padding: 9px 14px;
+    border: 1px solid #d8e2eb !important;
+    border-radius: 9999px !important;
+    background: #fff;
+    box-shadow: none;
+}
+
+html body.student-dashboard-body .student-content input[type="search"]:focus,
+html body.teacher-dashboard-body .teacher-content input[type="search"]:focus {
+    border-color: #82b8d8 !important;
+    box-shadow: 0 0 0 3px rgba(40, 120, 184, 0.12);
+    outline: 0;
+}
+
+html body.student-dashboard-body .student-main button,
+html body.student-dashboard-body .student-main [class*="button"],
+html body.student-dashboard-body .student-main [class$="-btn"],
+html body.teacher-dashboard-body .teacher-main button,
+html body.teacher-dashboard-body .teacher-main [class*="button"],
+html body.teacher-dashboard-body .teacher-main [class$="-button"] {
+    border-radius: 9px !important;
+}
+
+html body.student-dashboard-body .student-stat-card,
+html body.teacher-dashboard-body .teacher-stat-card {
+    color: #172b3a;
+}
+
+html body.student-dashboard-body .portal-header-controls,
+html body.teacher-dashboard-body .portal-header-controls {
+    display: flex;
+    flex: 0 1 338px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 6px 8px 6px 10px;
+    border: 1px solid #e7edf3;
+    border-radius: 9999px;
+    background: #fff;
+    box-shadow: 0 4px 14px rgba(16, 40, 59, 0.06);
+}
+
+html body.student-dashboard-body .portal-header-search,
+html body.teacher-dashboard-body .portal-header-search {
+    display: flex;
+    flex: 1 1 190px;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    background: #f1f5f9;
+    color: #2878b8;
+}
+
+html body.student-dashboard-body .portal-header-search .sr-only,
+html body.teacher-dashboard-body .portal-header-search .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+html body.student-dashboard-body .portal-header-search svg,
+html body.teacher-dashboard-body .portal-header-search svg {
+    flex: 0 0 15px;
+    width: 15px;
+    height: 15px;
+}
+
+html body.student-dashboard-body .portal-header-search input,
+html body.teacher-dashboard-body .portal-header-search input {
+    flex: 1 1 0;
+    width: 0;
+    min-width: 0;
+    height: 30px;
+    min-height: 0 !important;
+    padding: 0;
+    border: 0 !important;
+    border-radius: 0 !important;
+    outline: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: transparent;
+    box-shadow: none !important;
+    color: #526579;
+    font: inherit;
+    font-size: 10px;
+}
+
+html body.student-dashboard-body .portal-header-search input[type="search"]::-webkit-search-decoration,
+html body.student-dashboard-body .portal-header-search input[type="search"]::-webkit-search-cancel-button,
+html body.student-dashboard-body .portal-header-search input[type="search"]::-webkit-search-results-button,
+html body.student-dashboard-body .portal-header-search input[type="search"]::-webkit-search-results-decoration,
+html body.teacher-dashboard-body .portal-header-search input[type="search"]::-webkit-search-decoration,
+html body.teacher-dashboard-body .portal-header-search input[type="search"]::-webkit-search-cancel-button,
+html body.teacher-dashboard-body .portal-header-search input[type="search"]::-webkit-search-results-button,
+html body.teacher-dashboard-body .portal-header-search input[type="search"]::-webkit-search-results-decoration {
+    display: none;
+    -webkit-appearance: none;
+}
+
+html body.student-dashboard-body .portal-header-search input::placeholder,
+html body.teacher-dashboard-body .portal-header-search input::placeholder {
+    color: #8795a5;
+    opacity: 1;
+}
+
+html body.student-dashboard-body .portal-header-search:focus-within,
+html body.teacher-dashboard-body .portal-header-search:focus-within {
+    box-shadow: 0 0 0 3px rgba(40, 120, 184, 0.12);
+}
+
+html body.student-dashboard-body .portal-header-utilities,
+html body.teacher-dashboard-body .portal-header-utilities {
+    display: flex;
+    flex: 0 0 auto;
+    align-items: center;
+    gap: 5px;
+}
+
+html body.student-dashboard-body .portal-header-utility,
+html body.teacher-dashboard-body .portal-header-utility {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    place-items: center;
+    border-radius: 50%;
+}
+
+html body.student-dashboard-body .portal-header-utility svg,
+html body.teacher-dashboard-body .portal-header-utility svg {
+    width: 14px;
+    height: 14px;
+}
+
+html body.student-dashboard-body .portal-header-notification,
+html body.teacher-dashboard-body .portal-header-notification {
+    color: #8b5cf6;
+}
+
+html body.student-dashboard-body .portal-header-theme,
+html body.teacher-dashboard-body .portal-header-theme {
+    color: #64748b;
+}
+
+html body.student-dashboard-body .portal-header-clock,
+html body.teacher-dashboard-body .portal-header-clock {
+    color: #2878b8;
+}
+
+html body.student-dashboard-body .portal-header-avatar,
+html body.teacher-dashboard-body .portal-header-avatar {
+    display: grid;
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    overflow: hidden;
+    place-items: center;
+    border: 1px solid #e7edf3;
+    border-radius: 50%;
+    background: #eaf4fc;
+    color: #2878b8;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+html body.student-dashboard-body .portal-header-avatar img,
+html body.student-dashboard-body .portal-header-avatar > span,
+html body.teacher-dashboard-body .portal-header-avatar > span {
+    display: grid;
+    width: 100%;
+    height: 100%;
+    place-items: center;
+    object-fit: cover;
+}
+
+@media (max-width: 820px) {
+    html body.student-dashboard-body .student-main:not(#shrcms-border-reset),
+    html body.teacher-dashboard-body .teacher-main {
+        min-height: auto;
+        margin: 14px;
+        padding: 0 18px 20px;
+    }
+
+    html body.student-dashboard-body .student-header,
+    html body.teacher-dashboard-body .teacher-header {
+        margin: 0 -18px 14px;
+        padding: 14px 18px 10px;
+    }
+}
+
+@media (max-width: 560px) {
+    html body.student-dashboard-body .student-main:not(#shrcms-border-reset),
+    html body.teacher-dashboard-body .teacher-main {
+        margin: 12px;
+        padding: 0 12px 16px;
+    }
+
+    html body.student-dashboard-body .student-header,
+    html body.teacher-dashboard-body .teacher-header {
+        flex-direction: column;
+        align-items: flex-start;
+        margin: 0 -12px 12px;
+        padding: 12px 12px 8px;
+    }
+
+    html body.student-dashboard-body .portal-header-controls,
+    html body.teacher-dashboard-body .portal-header-controls {
+        flex: 0 1 auto;
+        width: min(100%, 360px);
+        align-self: flex-end;
+    }
+
+    html body.student-dashboard-body .student-main .student-panel-heading,
+    html body.teacher-dashboard-body .teacher-main .teacher-panel-heading {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
+@media print {
+    html body.admin-dashboard-body .admin-main-content,
+    html body.student-dashboard-body .student-main,
+    html body.teacher-dashboard-body .teacher-main {
+        min-height: 0;
+        margin: 0;
+        border: 0 !important;
+        border-radius: 0;
+        box-shadow: none;
+    }
+
+    html body.admin-dashboard-body .admin-header-bar,
+    html body.student-dashboard-body .student-header,
+    html body.teacher-dashboard-body .teacher-header {
+        position: static;
+    }
+}

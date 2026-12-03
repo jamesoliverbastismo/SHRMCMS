@@ -5,6 +5,7 @@ error_reporting(E_ALL);
 session_start();
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
+require_once __DIR__ . '/admin_profile_photo.php';
 rbacRequireRole(['Administrator'], '../login.php');
 
 if (
@@ -546,6 +547,9 @@ $stmt->close();
 $totalUsers = (int)($conn->query('SELECT COUNT(*) AS total FROM users')->fetch_assoc()['total'] ?? 0);
 $activeUsers = (int)($conn->query("SELECT COUNT(*) AS total FROM users WHERE status = 'Active'")->fetch_assoc()['total'] ?? 0);
 $staffUsers = (int)($conn->query("SELECT COUNT(*) AS total FROM users WHERE role IN ('Staff', 'Teacher', 'Administrator')")->fetch_assoc()['total'] ?? 0);
+$username = $_SESSION['admin_username'] ?? 'Administrator';
+$adminProfilePhotoUrl = adminProfilePhotoUrl();
+$adminProfileInitials = adminProfileInitials($username);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -554,9 +558,17 @@ $staffUsers = (int)($conn->query("SELECT COUNT(*) AS total FROM users WHERE role
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>User Management | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261117-admin-operations">
-    <link rel="stylesheet" href="../../css/Admin/user-management.css">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261122-admin-page-subtitles">
+    <link rel="stylesheet" href="../../css/Admin/user-management.css?v=20261126-emphasized-fields">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261127-role-menu-labels">
+    <link rel="stylesheet" href="../../css/Admin/admin-header.css?v=20261201-shared-admin-header">
+    <link rel="stylesheet" href="../../css/Admin/admin-cards.css?v=20261201-sidebar-states">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
 <body class="admin-dashboard-body">
@@ -566,32 +578,27 @@ $staffUsers = (int)($conn->query("SELECT COUNT(*) AS total FROM users WHERE role
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
             <div>
                 <h3>SHRCMS</h3>
-                <p>Clinic Management</p>
+                <p>Student Health Record &amp; Clinic Management</p>
             </div>
         </div>
 
         <nav>
-            <a href="admin_dashboard.php"><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"> Dashboard</a>
-            <a href="user_management.php" class="active"><img class="ui-icon" src="../../image/icon-users.svg" alt="" aria-hidden="true"> User Accounts</a>
+            <p class="admin-nav-label">ADMIN MENU</p>
+            <a href="admin_dashboard.php"><img class="ui-icon" src="../../image/icon-dashboard.svg?v=20261201-grid-icon" alt="" aria-hidden="true"> Dashboard</a>
+            <a href="user_management.php" class="active" aria-current="page"><img class="ui-icon" src="../../image/icon-users.svg" alt="" aria-hidden="true"> User Accounts</a>
             <a href="staff_management.php"><img class="ui-icon" src="../../image/icon-staff.svg" alt="" aria-hidden="true"> Staff Management</a>
             <a href="system_reports.php"><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"> System Reports</a>
-            <a href="system_settings.php"><img class="ui-icon" src="../../image/icon-settings.svg" alt="" aria-hidden="true"> System Settings</a>
-            <a href="../logout.php" class="logout-link"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout</a>
+            <a href="system_settings.php"><img class="ui-icon" src="../../image/icon-settings.svg" alt="" aria-hidden="true"> Security &amp; Settings</a>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout</a>
         </nav>
     </aside>
 
     <main class="admin-main-content">
-        <header class="admin-header-bar">
-            <h2>User Management</h2>
-
-            <div class="admin-profile-info">
-                <img src="../../image/logo2.png" alt="Administrator">
-                <div class="admin-profile-text">
-                    <h4><?= e($_SESSION['admin_username'] ?? 'Administrator') ?></h4>
-                    <p>Administrator</p>
-                </div>
-            </div>
-        </header>
+        <?php
+        $adminHeaderTitle = 'User Management';
+        require __DIR__ . '/admin_header.php';
+        ?>
 
         <div class="um-content">
             <?php if ($message !== ''): ?>
@@ -786,6 +793,7 @@ $staffUsers = (int)($conn->query("SELECT COUNT(*) AS total FROM users WHERE role
         </div>
     </main>
 
+<script src="../../js/site-interactions.js" defer></script>
 </body>
 
 </html>

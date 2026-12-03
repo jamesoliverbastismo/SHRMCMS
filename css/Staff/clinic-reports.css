@@ -255,38 +255,9 @@
     font-size: 12px;
 }
 
-.cr-trend-bars {
-    display: flex;
-    flex-direction: column;
-    gap: 9px;
-}
-
-.cr-trend-row {
-    display: grid;
-    grid-template-columns: 48px minmax(60px, 1fr) 24px;
-    align-items: center;
-    gap: 8px;
-    font-size: 11px;
-}
-
-.cr-trend-row span,
-.cr-trend-row strong {
-    color: #5d685f;
-}
-
-.cr-trend-track {
-    height: 8px;
-    overflow: hidden;
-    background: #dfe8e2;
-}
-
-.cr-trend-fill {
-    height: 100%;
-    background: #397454;
-}
-
-.cr-health-fill {
-    background: #2873dc;
+.cr-chart-wrap {
+    position: relative;
+    height: 220px;
 }
 
 .cr-trend-empty {

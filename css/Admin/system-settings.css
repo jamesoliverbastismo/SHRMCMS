@@ -3,12 +3,6 @@
             margin: auto;
         }
 
-        .settings-description {
-            margin: -5px 0 25px;
-            color: #718096;
-            line-height: 1.7;
-        }
-
         .settings-alert {
             margin-bottom: 20px;
             padding: 14px 16px;
@@ -21,6 +15,46 @@
             border-left-color: #dc4545;
             background: #fff1f0;
             color: #a52d2d;
+        }
+
+        .profile-photo-panel {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        .profile-photo-preview {
+            display: block;
+            flex: 0 0 76px;
+            width: 76px;
+            height: 76px;
+            border: 1px solid var(--admin-border);
+            border-radius: 50%;
+            background: #f1f5f9;
+            object-fit: cover;
+        }
+
+        .profile-photo-preview.admin-profile-avatar {
+            flex-basis: 76px;
+            font-size: 20px;
+        }
+
+        .profile-photo-form {
+            display: flex;
+            flex: 1;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+            min-width: 0;
+        }
+
+        .profile-photo-form input[type="file"] {
+            flex: 1 1 240px;
+            min-width: 0;
+            padding: 9px;
+            border: 1px solid #cbd5e1;
+            background: #fff;
+            color: #334155;
         }
 
         .settings-panel {
@@ -152,6 +186,10 @@
                 padding: 17px;
             }
 
+            .profile-photo-panel {
+                align-items: flex-start;
+            }
+
             .settings-grid {
                 grid-template-columns: 1fr;
             }
@@ -159,5 +197,10 @@
             .settings-actions .settings-button {
                 width: 100%;
                 text-align: center;
+            }
+
+            .profile-photo-form {
+                align-items: stretch;
+                flex-direction: column;
             }
         }

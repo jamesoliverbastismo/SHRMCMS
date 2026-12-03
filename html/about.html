@@ -3,18 +3,34 @@
 
 <head>
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="About SHRCMS -     About SHRCMS. Learn how we help campus clinics manage student health records and consultations.">
+    <meta property="og:title" content="About SHRCMS">
+    <meta property="og:description" content="Learn how SHRCMS helps campus clinics manage student health records and consultations efficiently.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://shrcms.example.com/html/about.html">
+    <meta property="og:image" content="../image/logo2.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="../image/logo2.png">
 
     <title>About - SHRCMS</title>
 
-    <link rel="stylesheet" href="../css/Shared/style.css?v=20261114-icons">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="../css/Shared/style.css?v=20261130-footer-icons">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/Shared/public-site-refresh.css?v=20261130-about-hero-fit">
 </head>
 
-<body>
+<body class="public-site-page about-site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
 
     <!-- ================= NAVIGATION ================= -->
 
-    <header class="navbar">
+    <header class="navbar public-site-header">
 
         <div class="logo-area">
 
@@ -27,22 +43,26 @@
         </div>
 
 
-        <nav>
+        <nav aria-label="Main navigation">
 
             <a href="index.html">
+                <img src="../image/nav-home.svg" alt="" aria-hidden="true">
                 Home
             </a>
 
-            <a href="about.html" class="active">
+            <a href="about.html" class="active" aria-current="page">
+                <img src="../image/nav-about.svg" alt="" aria-hidden="true">
                 About
             </a>
 
             <a href="features.html">
+                <img src="../image/nav-features.svg" alt="" aria-hidden="true">
                 Features
             </a>
 
             <a href="contact.html">
-                Contact
+                <img src="../image/nav-contact.svg" alt="" aria-hidden="true">
+                Contact Us
             </a>
 
         </nav>
@@ -50,8 +70,7 @@
 
         <div class="nav-buttons">
 
-            <a href="../php/login.php" class="login-btn">Login</a>
-            <a href="features.html" class="start-btn">Get Started</a>
+            <a href="../php/login.php" class="login-btn"><img src="../image/nav-login.svg" alt="" aria-hidden="true">Login</a>
 
         </div>
 
@@ -60,7 +79,7 @@
 
     <!-- ================= ABOUT SECTION ================= -->
 
-    <main class="about-page">
+    <main class="about-page" id="main-content">
 
         <!-- ================= ABOUT CONTENT ================= -->
 
@@ -69,7 +88,7 @@
             <!-- LEFT IMAGE -->
 
             <div class="about-image">
-                <img src="../image/nurse-student.png" alt="Nurse assisting a student">
+                <img src="../image/campus-clinic.jpg" alt="Campus clinic building">
             </div>
 
 
@@ -78,14 +97,12 @@
             <div class="about-text">
 
                 <p class="section-label">
-                    STUDENT HEALTHCARE
+                    ABOUT US
                 </p>
 
-                <h2>
-                    Student Health Record &
-                    Clinic Management System
-                </h2>
-
+                <h1>
+                    About SHRCMS
+                </h1>
                 <p>
                     The Student Health Record & Clinic Management
                     System is designed to help the campus clinic
@@ -108,13 +125,13 @@
                 <div class="goal-box">
 
                     <div class="goal-icon">
-                        <img class="ui-icon" src="../image/icon-check.svg" alt="" aria-hidden="true">
+                        <img src="../image/section-purpose.svg" alt="" aria-hidden="true">
                     </div>
 
                     <div>
 
                         <h3>
-                            Our Goal
+                            Our Purpose
                         </h3>
 
                         <p>
@@ -138,13 +155,10 @@
 
             <div class="purpose-heading">
 
-                <p class="section-label">
-                    WHY SHRCMS?
-                </p>
-
-                <h2>
-                    Making Student Healthcare Easier
-                </h2>
+                <div class="about-panel-heading">
+                    <img src="../image/section-benefits.svg" alt="" aria-hidden="true">
+                    <h2>Benefits of SHRCMS</h2>
+                </div>
 
                 <p>
                     SHRCMS helps improve the way health information
@@ -159,7 +173,7 @@
                 <div class="purpose-card">
 
                    <div class="purpose-icon green">
-    <img src="../image/organized-records.png" alt="Organized Records">
+                        <i class="fa-solid fa-folder-open" aria-hidden="true"></i>
 </div>
 
                     <h3>
@@ -177,7 +191,7 @@
                 <div class="purpose-card">
 
                    <div class="purpose-icon blue">
-    <img src="../image/stethoscope.png" alt="Stethoscope Icon">
+                        <i class="fa-solid fa-stethoscope" aria-hidden="true"></i>
 </div>
 
                     <h3>
@@ -195,7 +209,7 @@
                 <div class="purpose-card">
 
                     <div class="purpose-icon purple">
-    <img src="../image/secure-information.png" alt="Secure Information">
+                        <i class="fa-solid fa-shield-halved" aria-hidden="true"></i>
 </div>
 
                     <h3>
@@ -216,8 +230,11 @@
         <section class="mission-section">
 
             <div class="mission-heading">
-                <p class="section-label">OUR MISSION</p>
-                <h2>Building a healthier campus experience.</h2>
+                <img src="../image/section-mission.svg" alt="" aria-hidden="true">
+                <div>
+                    <p class="section-label">OUR MISSION</p>
+                    <h2>Building a healthier campus experience.</h2>
+                </div>
             </div>
 
             <div class="mission-grid">
@@ -250,7 +267,7 @@
 
             <div class="cta-actions">
                 <a href="index.html" class="primary-btn">Back to Home</a>
-                <a href="#" class="primary-btn">Get Started</a>
+                <a href="../php/login.php" class="primary-btn">Get Started</a>
             </div>
         </section>
 
@@ -302,7 +319,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/footer-email-icon.svg" alt="">
+                        <i class="fa-solid fa-envelope" aria-hidden="true"></i>
                     </span>
                     <a href="mailto:info@shrcmshealth.ph">
                         info@shrcmshealth.ph
@@ -311,7 +328,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/facebook-icon.svg" alt="">
+                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
                     </span>
                     <a href="https://www.facebook.com/SHRCMSClinicPH" target="_blank" rel="noopener noreferrer">
                         SHRCMSClinicPH
@@ -320,7 +337,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/instagram-icon.svg" alt="">
+                        <i class="fa-brands fa-instagram" aria-hidden="true"></i>
                     </span>
                     <a href="https://www.instagram.com/shrcmshealth.ph/" target="_blank" rel="noopener noreferrer">
                         shrcmshealth.ph
@@ -340,7 +357,7 @@
             aria-labelledby="click-to-call-title" aria-hidden="true" hidden>
             <header class="click-to-call-header">
                 <span class="click-to-call-header-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M5 4.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-5.5 3v-15A2.5 2.5 0 0 1 5 4.5Z"/></svg>
+                    <i class="fa-solid fa-comments"></i>
                 </span>
                 <h2 id="click-to-call-title">SHRCMS Click2Message</h2>
                 <button class="click-to-call-close" type="button" aria-label="Close call form">×</button>
@@ -372,10 +389,11 @@
         </section>
         <button class="click-to-call-toggle" type="button" aria-label="Open Click2Message form"
             aria-expanded="false" aria-controls="click-to-call-panel">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-5.5 3v-15A2.5 2.5 0 0 1 5 4.5Z"/></svg>
+            <i class="fa-solid fa-comments" aria-hidden="true"></i>
         </button>
     </div>
-    <script src="../js/back-to-top.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="../js/back-to-top.js" defer></script>
     <script src="../js/click-to-call.js" defer></script>
 
 </body>

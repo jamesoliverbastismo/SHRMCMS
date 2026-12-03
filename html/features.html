@@ -3,18 +3,34 @@
 
 <head>
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="SHRCMS Features - Student Health Record & Clinic Management System. Explore student records, clinic consultations, health documentation, reports, and role-based access.">
+    <meta property="og:title" content="Features - SHRCMS">
+    <meta property="og:description" content="Explore SHRCMS features: student records, clinic consultations, health documentation, reports, and role-based access.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://shrcms.example.com/html/features.html">
+    <meta property="og:image" content="../image/logo2.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="../image/logo2.png">
 
     <title>Features - SHRCMS</title>
 
-    <link rel="stylesheet" href="../css/Shared/style.css?v=20261114">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="../css/Shared/style.css?v=20261130-footer-icons">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/Shared/public-site-refresh.css?v=20261130-features-hero-refresh">
 </head>
 
-<body>
+<body class="public-site-page features-site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
 
     <!-- ================= NAVIGATION ================= -->
 
-    <header class="navbar">
+    <header class="navbar public-site-header">
 
         <div class="logo-area">
 
@@ -28,22 +44,26 @@
         </div>
 
 
-        <nav>
+        <nav aria-label="Main navigation">
 
             <a href="index.html">
+                <img src="../image/nav-home.svg" alt="" aria-hidden="true">
                 Home
             </a>
 
             <a href="about.html">
+                <img src="../image/nav-about.svg" alt="" aria-hidden="true">
                 About
             </a>
 
-            <a href="features.html" class="active">
+            <a href="features.html" class="active" aria-current="page">
+                <img src="../image/nav-features.svg" alt="" aria-hidden="true">
                 Features
             </a>
 
             <a href="contact.html">
-                Contact
+                <img src="../image/nav-contact.svg" alt="" aria-hidden="true">
+                Contact Us
             </a>
 
         </nav>
@@ -51,8 +71,7 @@
 
         <div class="nav-buttons">
 
-            <a href="../php/login.php" class="login-btn">Login</a>
-            <a href="features.html" class="start-btn">Get Started</a>
+            <a href="../php/login.php" class="login-btn"><img src="../image/nav-login.svg" alt="" aria-hidden="true">Login</a>
 
         </div>
 
@@ -61,36 +80,44 @@
 
     <!-- ================= FEATURES PAGE ================= -->
 
-    <main class="features-page">
+    <main class="features-page" id="main-content">
+        <section class="features-header" aria-labelledby="features-title">
+            <div class="features-hero-copy">
+                <p class="features-label">OUR FEATURES</p>
+                <h1 id="features-title">SHRCMS Features</h1>
+                <p class="features-hero-description">
+                    Powerful features to support efficient and secure student healthcare management.
+                </p>
+                <div class="features-hero-actions">
+                    <a href="../php/login.php" class="features-cta-primary">Sign in to SHRCMS <span aria-hidden="true">&rarr;</span></a>
+                    <a href="#core-features" class="features-cta-secondary">Explore features</a>
+                </div>
+                <p class="features-hero-note">Designed for students, clinic staff, teachers, and administrators.</p>
+            </div>
 
-
-        <!-- PAGE HEADER -->
-
-        <section class="features-header">
-            <h1>
-                SHRCMS FEATURE
-            </h1>
-
-            <p>
-                Explore the features that make student health
-                records and clinic services easier to manage.
-            </p>
-
+            <figure class="features-hero-visual">
+                <img src="../image/features-hero.jpg?v=20261130-hero-refresh" alt="Healthcare professional holding a tablet in a clinic" fetchpriority="high">
+            </figure>
         </section>
 
+        <section class="features-overview" id="core-features" aria-labelledby="core-features-title">
+            <div class="features-section-heading">
+                <p class="features-label">KEY FEATURES</p>
+                <h2 id="core-features-title">Key Features</h2>
+                <p>Everything you need to support better campus health management.</p>
+            </div>
 
         <!-- ================= FEATURE CARDS ================= -->
 
-        <section class="features-grid">
-
+        <div class="features-grid">
 
             <!-- STUDENT RECORDS -->
 
-            <div class="feature-card">
+            <div class="feature-card" id="student-records">
 
                 <div class="feature-icon green">
-    <img src="../image/student-records.png" alt="Student Records">
-</div>
+                    <i class="fa-solid fa-file-medical" aria-hidden="true"></i>
+                </div>
 
                 <div class="feature-content">
 
@@ -110,11 +137,11 @@
 
             <!-- CLINIC CONSULTATIONS -->
 
-            <div class="feature-card">
+            <div class="feature-card" id="clinic-consultations">
 
-               <div class="feature-icon teal">
-    <img src="../image/clinic-consultation.png" alt="Clinic Consultations">
-</div>
+                <div class="feature-icon teal">
+                    <i class="fa-solid fa-stethoscope" aria-hidden="true"></i>
+                </div>
 
                 <div class="feature-content">
 
@@ -134,11 +161,11 @@
 
             <!-- HEALTH DOCUMENTATION -->
 
-            <div class="feature-card">
+            <div class="feature-card" id="health-documentation">
 
                 <div class="feature-icon orange">
-    <img src="../image/health-documentation.png" alt="Health Documentation">
-</div>
+                    <i class="fa-solid fa-file-lines" aria-hidden="true"></i>
+                </div>
 
                 <div class="feature-content">
 
@@ -158,11 +185,11 @@
 
             <!-- REPORTS -->
 
-            <div class="feature-card">
+            <div class="feature-card" id="health-reports">
 
-               <div class="feature-icon blue">
-    <img src="../image/reports.png" alt="Reports">
-</div>
+                <div class="feature-icon blue">
+                    <i class="fa-solid fa-chart-line" aria-hidden="true"></i>
+                </div>
 
                 <div class="feature-content">
 
@@ -182,11 +209,11 @@
 
             <!-- AUTHORIZED PERSONNEL -->
 
-            <div class="feature-card">
+            <div class="feature-card" id="authorized-personnel">
 
                 <div class="feature-icon purple">
-    <img src="../image/authorizeds.png" alt="Authorized Personnel">
-</div>
+                    <i class="fa-solid fa-user-shield" aria-hidden="true"></i>
+                </div>
                 <div class="feature-content">
 
                     <h2>
@@ -205,10 +232,10 @@
 
             <!-- TEACHER DASHBOARD -->
 
-            <div class="feature-card">
+            <div class="feature-card" id="teacher-dashboard">
 
                 <div class="feature-icon blue">
-                    <img src="../image/icon-dashboard.svg" alt="Teacher Dashboard">
+                    <i class="fa-solid fa-chalkboard-user" aria-hidden="true"></i>
                 </div>
 
                 <div class="feature-content">
@@ -226,6 +253,7 @@
 
             </div>
 
+        </div>
         </section>
 
 
@@ -356,7 +384,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/footer-email-icon.svg" alt="">
+                        <i class="fa-solid fa-envelope" aria-hidden="true"></i>
                     </span>
                     <a href="mailto:info@shrcmshealth.ph">
                         info@shrcmshealth.ph
@@ -365,7 +393,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/facebook-icon.svg" alt="">
+                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
                     </span>
                     <a href="https://www.facebook.com/SHRCMSClinicPH" target="_blank" rel="noopener noreferrer">
                         SHRCMSClinicPH
@@ -374,7 +402,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/instagram-icon.svg" alt="">
+                        <i class="fa-brands fa-instagram" aria-hidden="true"></i>
                     </span>
                     <a href="https://www.instagram.com/shrcmshealth.ph/" target="_blank" rel="noopener noreferrer">
                         shrcmshealth.ph
@@ -394,7 +422,7 @@
             aria-labelledby="click-to-call-title" aria-hidden="true" hidden>
             <header class="click-to-call-header">
                 <span class="click-to-call-header-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M5 4.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-5.5 3v-15A2.5 2.5 0 0 1 5 4.5Z"/></svg>
+                    <i class="fa-solid fa-comments"></i>
                 </span>
                 <h2 id="click-to-call-title">SHRCMS Click2Message</h2>
                 <button class="click-to-call-close" type="button" aria-label="Close call form">×</button>
@@ -426,10 +454,11 @@
         </section>
         <button class="click-to-call-toggle" type="button" aria-label="Open Click2Message form"
             aria-expanded="false" aria-controls="click-to-call-panel">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-5.5 3v-15A2.5 2.5 0 0 1 5 4.5Z"/></svg>
+            <i class="fa-solid fa-comments" aria-hidden="true"></i>
         </button>
     </div>
-    <script src="../js/back-to-top.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" defer></script>
+<script src="../js/back-to-top.js" defer></script>
     <script src="../js/click-to-call.js" defer></script>
 
 </body>

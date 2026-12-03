@@ -1,11 +1,18 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
+declare(strict_types=1);
+
+// Session cookie hardening (must be set before session_start)
+ini_set('session.cookie_httponly', '1');
+ini_set('session.cookie_samesite', 'Lax');
+if (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') {
+    ini_set('session.cookie_secure', '1');
+}
 
 session_start();
 require_once 'db.php';
 require_once __DIR__ . '/rbac_audit.php';
+require_once __DIR__ . '/Shared/bootstrap.php';
+sendSecurityHeaders();
 
 function needsInitialPasswordChange(mysqli $conn, string $accountType, int $accountId): ?bool
 {
@@ -719,15 +726,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Login - SHRCMS</title>
-    <link rel="stylesheet" href="../css/Shared/style.css?v=20261114-login-height">
+    <link rel="stylesheet" href="../css/Shared/style.css?v=20261130-login-back">
 </head>
 
 <body class="login-wrapper">
 
     <main class="login-card">
+        <a
+            href="../html/index.html"
+            class="login-back-button"
+            aria-label="Back to Home"
+            title="Back to Home">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M19 12H5m7 7-7-7 7-7" />
+            </svg>
+        </a>
+        <button
+            type="button"
+            class="login-theme-toggle"
+            id="loginThemeToggle"
+            aria-label="Switch to dark mode"
+            aria-pressed="false"
+            title="Switch to dark mode">
+            <svg class="login-theme-icon login-theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M20.1 15.4A8.5 8.5 0 0 1 8.6 3.9 8.6 8.6 0 1 0 20.1 15.4Z" fill="currentColor" />
+            </svg>
+            <svg class="login-theme-icon login-theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2" />
+                <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" />
+            </svg>
+        </button>
         <section class="login-right-section" aria-labelledby="login-title">
 
-            <h2 id="login-title">Log In</h2>
+            <div class="login-brand-mark">
+                <img src="../image/logo2.png" alt="SHRCMS logo">
+            </div>
+            <h2 id="login-title">Welcome Back</h2>
+            <p class="login-subtitle">Log in to continue to your account</p>
 
             <?php if ($error_msg !== ''): ?>
                 <div
@@ -746,7 +781,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <div class="login-input-group">
                     <img
                         class="input-icon"
-                        src="../image/login-id-icon.svg"
+                        src="../image/login-id-icon.svg?v=20261122-user-icon"
                         alt=""
                         aria-hidden="true">
                     <input
@@ -756,7 +791,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         maxlength="50"
                         autocomplete="username"
                         aria-label="School ID, Staff ID, Teacher ID, or Admin ID"
-                        placeholder="e.g. STAFF-0001 or ADMIN-0001"
+                        placeholder="Enter your ID"
                         value="<?= htmlspecialchars(
                                     $_POST['school_id'] ?? '',
                                     ENT_QUOTES,
@@ -811,7 +846,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <button
                     type="submit"
                     class="login-submit-btn">
-                    Login
+                    <span>Login</span>
                 </button>
 
             </form>
@@ -819,7 +854,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </section>
     </main>
 
-    <script src="../js/login.js?v=20261114-login"></script>
+    <script src="../js/login.js?v=20261130-login-home-back"></script>
 
 </body>
 

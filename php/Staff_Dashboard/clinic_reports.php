@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/staff_profile_photo.php';
 if (!empty($_SESSION['must_change_password'])) {
     header('Location: ../change_initial_password.php');
     exit();
@@ -7,7 +8,7 @@ if (!empty($_SESSION['must_change_password'])) {
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
-rbacRequireRole(['Staff', 'Administrator'], '../login.php');
+rbacRequireRole(['Staff'], '../login.php');
 
 if (
     !isset($_SESSION['admin_logged_in']) ||
@@ -15,7 +16,7 @@ if (
     !isset($_SESSION['user_role']) ||
     !in_array(
         $_SESSION['user_role'],
-        ['Staff', 'Administrator'],
+        ['Staff'],
         true
     )
 ) {
@@ -74,6 +75,7 @@ function fetchRows(
 }
 
 $username = $_SESSION['admin_username'] ?? 'Clinic Staff';
+$profilePhotoUrl = staffProfilePhotoUrl();
 
 $today = date('Y-m-d');
 $firstDay = date('Y-m-01');
@@ -88,7 +90,9 @@ $allowedReports = [
     'examinations',
     'students',
     'medicines',
-    'equipment'
+    'equipment',
+    'referrals',
+    'incidents'
 ];
 
 if (
@@ -115,15 +119,30 @@ $reportTitles = [
     'examinations' => 'Student Health Examination Report',
     'students' => 'Student Registration Report',
     'medicines' => 'Medicine & Medical Supply Inventory Report',
-    'equipment' => 'Equipment Inventory Report'
+    'equipment' => 'Equipment Inventory Report',
+    'referrals' => 'Clinic Referral & Follow-Up Report',
+    'incidents' => 'Incident & First-Aid Report'
 ];
 
 $reportTitle = $reportTitles[$reportType];
+$reportColumnCounts = [
+    'overview' => 7,
+    'visits' => 7,
+    'examinations' => 12,
+    'students' => 7,
+    'medicines' => 9,
+    'equipment' => 9,
+    'referrals' => 11,
+    'incidents' => 10
+];
+$reportColumnCount = $reportColumnCounts[$reportType];
 
 $summary = [
     'students' => 0,
     'visits' => 0,
     'examinations' => 0,
+    'referrals' => 0,
+    'incidents' => 0,
     'medicine_types' => 0,
     'medicine_units' => 0,
     'medicine_low_stock' => 0,
@@ -169,12 +188,33 @@ try {
     $rows = fetchRows(
         $conn,
         "SELECT COUNT(*) AS total
-         FROM health_documentation
+         FROM medical_examinations
          WHERE examination_date BETWEEN ? AND ?",
         'ss',
         [$startDate, $endDate]
     );
     $summary['examinations'] = (int)$rows[0]['total'];
+
+    $rows = fetchRows(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM clinic_referrals
+         WHERE referral_date BETWEEN ? AND ?",
+        'ss',
+        [$startDate, $endDate]
+    );
+    $summary['referrals'] = (int)$rows[0]['total'];
+
+    $rows = fetchRows(
+        $conn,
+        "SELECT COUNT(*) AS total
+         FROM incident_records
+         WHERE incident_datetime >= ?
+           AND incident_datetime < DATE_ADD(?, INTERVAL 1 DAY)",
+        'ss',
+        [$startDate, $endDate]
+    );
+    $summary['incidents'] = (int)$rows[0]['total'];
 
     $rows = fetchRows(
         $conn,
@@ -219,7 +259,7 @@ try {
             ROUND(AVG(height_cm), 2) AS average_height,
             ROUND(AVG(weight_kg), 2) AS average_weight,
             ROUND(AVG(temperature), 1) AS average_temperature
-         FROM health_documentation
+         FROM medical_examinations
          WHERE examination_date BETWEEN ? AND ?
          GROUP BY examination_date
          ORDER BY examination_date ASC",
@@ -245,7 +285,7 @@ try {
             ROUND(AVG(height_cm), 2) AS average_height,
             ROUND(AVG(weight_kg), 2) AS average_weight,
             ROUND(AVG(temperature), 1) AS average_temperature
-         FROM health_documentation
+         FROM medical_examinations
          WHERE examination_date BETWEEN ? AND ?",
         'ss',
         [$startDate, $endDate]
@@ -289,12 +329,12 @@ try {
                 h.weight_kg,
                 h.temperature,
                 h.blood_pressure,
-                h.findings,
-                h.remarks,
+                h.physical_examination,
+                h.assessment,
+                h.recommendations,
                 h.recorded_by
-             FROM health_documentation h
-             LEFT JOIN students s
-                ON s.student_id_no = h.student_id_no
+             FROM medical_examinations h
+             LEFT JOIN students s ON s.id = h.student_id
              WHERE h.examination_date BETWEEN ? AND ?
              ORDER BY h.examination_date DESC, h.id DESC",
             'ss',
@@ -353,6 +393,50 @@ try {
              FROM equipment_inventory
              ORDER BY equipment_name ASC"
         );
+    } elseif ($reportType === 'referrals') {
+        $reportRows = fetchRows(
+            $conn,
+            "SELECT
+                r.referral_date,
+                r.student_id_no,
+                s.fullname,
+                s.course_year,
+                r.destination,
+                r.reason,
+                r.follow_up_status,
+                r.action_required,
+                r.follow_up_due_date,
+                r.follow_up_completed_at,
+                r.follow_up_outcome
+             FROM clinic_referrals r
+             LEFT JOIN students s ON s.student_id_no = r.student_id_no
+             WHERE r.referral_date BETWEEN ? AND ?
+             ORDER BY r.referral_date DESC, r.id DESC",
+            'ss',
+            [$startDate, $endDate]
+        );
+    } elseif ($reportType === 'incidents') {
+        $reportRows = fetchRows(
+            $conn,
+            "SELECT
+                i.incident_datetime,
+                i.student_id_no,
+                s.fullname,
+                s.course_year,
+                i.location,
+                i.circumstances,
+                i.first_aid_action,
+                i.referral_needed,
+                i.follow_up_status,
+                i.outcome_notes
+             FROM incident_records i
+             LEFT JOIN students s ON s.student_id_no = i.student_id_no
+             WHERE i.incident_datetime >= ?
+               AND i.incident_datetime < DATE_ADD(?, INTERVAL 1 DAY)
+             ORDER BY i.incident_datetime DESC, i.id DESC",
+            'ss',
+            [$startDate, $endDate]
+        );
     }
 
     if (isset($_GET['export']) && $_GET['export'] === 'csv') {
@@ -362,7 +446,9 @@ try {
             'examinations' => 'health-examinations',
             'students' => 'student-records',
             'medicines' => 'medicine-inventory',
-            'equipment' => 'equipment-inventory'
+            'equipment' => 'equipment-inventory',
+            'referrals' => 'clinic-referrals',
+            'incidents' => 'clinic-incidents'
         ];
 
         $filename = $fileNames[$reportType]
@@ -392,6 +478,20 @@ try {
     $reportError = $exception->getMessage();
     $reportRows = [];
 }
+
+$visitChartLabels = [];
+$visitChartValues = [];
+foreach ($visitTrend as $trend) {
+    $visitChartLabels[] = date('M d', strtotime((string)$trend['trend_date']));
+    $visitChartValues[] = (int)$trend['total'];
+}
+
+$healthChartLabels = [];
+$healthChartValues = [];
+foreach ($healthTrend as $trend) {
+    $healthChartLabels[] = date('M d', strtotime((string)$trend['trend_date']));
+    $healthChartValues[] = (int)$trend['total'];
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -401,9 +501,17 @@ try {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Clinic Reports - SHRCMS</title>
 
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261115-staff-admin-alignment">
-    <link rel="stylesheet" href="../../css/Staff/clinic-reports.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
+    <link rel="stylesheet" href="../../css/Staff/clinic-reports.css?v=20261126-chartjs">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/staff-dashboard.js?v=20261201-staff-header-controls" defer></script>
+    <script src="../../node_modules/chart.js/dist/chart.umd.min.js" defer></script>
+    <script src="../../js/clinic-report-charts.js" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
 <body class="staff-dashboard-body">
@@ -413,18 +521,17 @@ try {
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
             <div>
                 <h2>SHRCMS</h2>
-                <p>Clinic Management</p>
+                <p>Student Health Record</p>
             </div>
         </a>
 
-        <p class="sidebar-label">MAIN MENU</p>
+        <p class="sidebar-label">STAFF MENU</p>
 
         <nav class="staff-nav">
             <a href="staff_dashboard.php"><span><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"></span> Dashboard</a>
             <a href="clinic_consultation.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Clinic Consultation</a>
+            <a href="student_profiles.php"><span><img class="ui-icon" src="../../image/icon-student.svg" alt="" aria-hidden="true"></span> Student Profiles</a>
             <a href="clinic_operations.php?view=passes"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Clinic Passes</a>
-            <a href="clinic_operations.php?view=referrals"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Referrals</a>
-            <a href="clinic_operations.php?view=incidents"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Incidents</a>
             <a href="health_documentation.php"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Health Documentation</a>
             <a href="medical_examinations.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medical Examinations</a>
             <a href="scan_medical_certificate.php"><span><img class="ui-icon" src="../../image/icon-certificate.svg" alt="" aria-hidden="true"></span> Verify Certificate</a>
@@ -437,36 +544,29 @@ try {
             <a href="clinic_reports.php" class="active">
                 <span><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"></span> Clinic Reports
             </a>
-
-            <a href="../logout.php" class="logout-link">
+            <?php if (($_SESSION['user_role'] ?? '') === 'Staff'): ?>
+                <a href="staff_profile.php"><span><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span> My Profile</a>
+            <?php endif; ?>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');">
                 <span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout
             </a>
         </nav>
 
-        <div class="sidebar-bottom">
-            <p>Student Health Record</p>
-            <small>Clinic Management System</small>
-        </div>
     </aside>
 
     <main class="staff-main cr-main">
 
         <header class="staff-header">
             <div>
-                <p class="page-eyebrow">DESCRIPTIVE REPORTS &amp; INVENTORY SUMMARY</p>
-                <h1>Clinic Reports</h1>
-                <p class="header-subtitle">
-                    Descriptive summaries of recorded clinic visits, examinations, student profiles, medicine stock status, and equipment inventory.
+                <p class="staff-page-breadcrumb">
+                    <span>Pages</span>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page">Clinic Reports</span>
                 </p>
+                <h1>Clinic Reports</h1>
             </div>
-
-            <div class="staff-user">
-                <img src="../../image/logo2.png" alt="Staff profile">
-                <div>
-                    <strong><?= e($username) ?></strong>
-                    <span>Clinic Staff</span>
-                </div>
-            </div>
+            <?php require __DIR__ . '/staff-header-controls.php'; ?>
         </header>
 
         <?php if ($reportError !== ''): ?>
@@ -494,6 +594,18 @@ try {
                 <span>Health Examinations</span>
                 <strong><?= $summary['examinations'] ?></strong>
                 <small>Examinations recorded during selected dates</small>
+            </article>
+
+            <article class="cr-stat">
+                <span>Referrals</span>
+                <strong><?= $summary['referrals'] ?></strong>
+                <small>Referrals recorded during selected dates</small>
+            </article>
+
+            <article class="cr-stat">
+                <span>Incidents</span>
+                <strong><?= $summary['incidents'] ?></strong>
+                <small>Incidents documented during selected dates</small>
             </article>
 
             <article class="cr-stat">
@@ -529,24 +641,17 @@ try {
                         <h3>Clinic Visit Trend</h3>
                         <span><?= number_format($summary['visits']) ?> visits</span>
                     </div>
-                    <?php
-                    $visitMax = 0;
-                    foreach ($visitTrend as $trend) {
-                        $visitMax = max($visitMax, (int)$trend['total']);
-                    }
-                    ?>
                     <?php if ($visitTrend): ?>
-                        <div class="cr-trend-bars" aria-label="Clinic visits by date">
-                            <?php foreach ($visitTrend as $trend):
-                                $count = (int)$trend['total'];
-                                $width = $visitMax > 0 ? max(8, (int)round(($count / $visitMax) * 100)) : 0;
-                            ?>
-                                <div class="cr-trend-row">
-                                    <span><?= e(date('M d', strtotime($trend['trend_date']))) ?></span>
-                                    <div class="cr-trend-track"><div class="cr-trend-fill" style="width: <?= $width ?>%"></div></div>
-                                    <strong><?= $count ?></strong>
-                                </div>
-                            <?php endforeach; ?>
+                        <div class="cr-chart-wrap">
+                            <canvas
+                                class="cr-report-chart"
+                                data-chart-labels="<?= e(json_encode($visitChartLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>"
+                                data-chart-values="<?= e(json_encode($visitChartValues)) ?>"
+                                data-chart-color="#2878b8"
+                                role="img"
+                                aria-label="Line chart showing clinic visits by date">
+                                Clinic visits by date chart.
+                            </canvas>
                         </div>
                     <?php else: ?>
                         <p class="cr-trend-empty">No clinic visits recorded in this date range.</p>
@@ -558,24 +663,17 @@ try {
                         <h3>Health Examination Trend</h3>
                         <span><?= number_format($summary['examinations']) ?> examinations</span>
                     </div>
-                    <?php
-                    $healthMax = 0;
-                    foreach ($healthTrend as $trend) {
-                        $healthMax = max($healthMax, (int)$trend['total']);
-                    }
-                    ?>
                     <?php if ($healthTrend): ?>
-                        <div class="cr-trend-bars" aria-label="Health examinations by date">
-                            <?php foreach ($healthTrend as $trend):
-                                $count = (int)$trend['total'];
-                                $width = $healthMax > 0 ? max(8, (int)round(($count / $healthMax) * 100)) : 0;
-                            ?>
-                                <div class="cr-trend-row">
-                                    <span><?= e(date('M d', strtotime($trend['trend_date']))) ?></span>
-                                    <div class="cr-trend-track cr-health-track"><div class="cr-trend-fill cr-health-fill" style="width: <?= $width ?>%"></div></div>
-                                    <strong><?= $count ?></strong>
-                                </div>
-                            <?php endforeach; ?>
+                        <div class="cr-chart-wrap">
+                            <canvas
+                                class="cr-report-chart"
+                                data-chart-labels="<?= e(json_encode($healthChartLabels, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT)) ?>"
+                                data-chart-values="<?= e(json_encode($healthChartValues)) ?>"
+                                data-chart-color="#159e9a"
+                                role="img"
+                                aria-label="Line chart showing health examinations by date">
+                                Health examinations by date chart.
+                            </canvas>
                         </div>
                     <?php else: ?>
                         <p class="cr-trend-empty">No health examinations recorded in this date range.</p>
@@ -635,6 +733,8 @@ try {
                         <option value="students" <?= $reportType === 'students' ? 'selected' : '' ?>>Student Registrations</option>
                         <option value="medicines" <?= $reportType === 'medicines' ? 'selected' : '' ?>>Medicine &amp; Supply Inventory</option>
                         <option value="equipment" <?= $reportType === 'equipment' ? 'selected' : '' ?>>Equipment Inventory</option>
+                        <option value="referrals" <?= $reportType === 'referrals' ? 'selected' : '' ?>>Referrals &amp; Follow-Up</option>
+                        <option value="incidents" <?= $reportType === 'incidents' ? 'selected' : '' ?>>Incidents &amp; First Aid</option>
                     </select>
                 </div>
 
@@ -704,8 +804,9 @@ try {
                                 <th>Weight (kg)</th>
                                 <th>Temperature</th>
                                 <th>Blood Pressure</th>
-                                <th>Findings</th>
-                                <th>Remarks</th>
+                                <th>Physical Examination</th>
+                                <th>Assessment</th>
+                                <th>Recommendations</th>
                                 <th>Recorded By</th>
                             <?php elseif ($reportType === 'students'): ?>
                                 <th>Student ID</th>
@@ -735,6 +836,29 @@ try {
                                 <th>Next Maintenance</th>
                                 <th>Location</th>
                                 <th>Remarks</th>
+                            <?php elseif ($reportType === 'referrals'): ?>
+                                <th>Referral Date</th>
+                                <th>Student ID</th>
+                                <th>Student Name</th>
+                                <th>Course / Year</th>
+                                <th>Destination</th>
+                                <th>Recorded Reason</th>
+                                <th>Follow-Up Status</th>
+                                <th>Action Required</th>
+                                <th>Due Date</th>
+                                <th>Completed At</th>
+                                <th>Follow-Up Outcome</th>
+                            <?php elseif ($reportType === 'incidents'): ?>
+                                <th>Date / Time</th>
+                                <th>Student ID</th>
+                                <th>Student Name</th>
+                                <th>Course / Year</th>
+                                <th>Location</th>
+                                <th>Circumstances</th>
+                                <th>First Aid Given</th>
+                                <th>Referral Needed</th>
+                                <th>Follow-Up Status</th>
+                                <th>Outcome</th>
                             <?php endif; ?>
                         </tr>
                     </thead>
@@ -742,7 +866,7 @@ try {
                     <tbody>
                         <?php if (empty($reportRows)): ?>
                             <tr>
-                                <td colspan="11" class="cr-empty">
+                                <td colspan="<?= $reportColumnCount ?>" class="cr-empty">
                                     <?= $reportError !== ''
                                         ? 'Report could not be loaded.'
                                         : 'No records found for the selected report and dates.' ?>
@@ -768,8 +892,9 @@ try {
                                         <td><?= e($row['weight_kg'] ?? '—') ?></td>
                                         <td><?= e($row['temperature'] ?? '—') ?></td>
                                         <td><?= e($row['blood_pressure'] ?? '—') ?></td>
-                                        <td><?= e($row['findings'] ?? '—') ?></td>
-                                        <td><?= e($row['remarks'] ?? '—') ?></td>
+                                        <td><?= e($row['physical_examination'] ?? '—') ?></td>
+                                        <td><?= e($row['assessment'] ?? '—') ?></td>
+                                        <td><?= e($row['recommendations'] ?? '—') ?></td>
                                         <td><?= e($row['recorded_by'] ?? '—') ?></td>
                                     <?php elseif ($reportType === 'students'): ?>
                                         <td><?= e($row['student_id_no']) ?></td>
@@ -799,6 +924,29 @@ try {
                                         <td><?= e($row['next_maintenance'] ?? '—') ?></td>
                                         <td><?= e($row['location'] ?? '—') ?></td>
                                         <td><?= e($row['remarks'] ?? '—') ?></td>
+                                    <?php elseif ($reportType === 'referrals'): ?>
+                                        <td><?= e($row['referral_date']) ?></td>
+                                        <td><?= e($row['student_id_no']) ?></td>
+                                        <td><?= e($row['fullname'] ?? 'Student not found') ?></td>
+                                        <td><?= e($row['course_year'] ?? '—') ?></td>
+                                        <td><?= e($row['destination']) ?></td>
+                                        <td><?= e($row['reason']) ?></td>
+                                        <td><?= e($row['follow_up_status']) ?></td>
+                                        <td><?= (int)$row['action_required'] === 1 ? 'Yes' : 'No' ?></td>
+                                        <td><?= e($row['follow_up_due_date'] ?? '—') ?></td>
+                                        <td><?= e($row['follow_up_completed_at'] ?? '—') ?></td>
+                                        <td><?= e($row['follow_up_outcome'] ?? '—') ?></td>
+                                    <?php elseif ($reportType === 'incidents'): ?>
+                                        <td><?= e($row['incident_datetime']) ?></td>
+                                        <td><?= e($row['student_id_no']) ?></td>
+                                        <td><?= e($row['fullname'] ?? 'Student not found') ?></td>
+                                        <td><?= e($row['course_year'] ?? '—') ?></td>
+                                        <td><?= e($row['location']) ?></td>
+                                        <td><?= e($row['circumstances']) ?></td>
+                                        <td><?= e($row['first_aid_action']) ?></td>
+                                        <td><?= (int)$row['referral_needed'] === 1 ? 'Yes' : 'No' ?></td>
+                                        <td><?= e($row['follow_up_status']) ?></td>
+                                        <td><?= e($row['outcome_notes'] ?? '—') ?></td>
                                     <?php endif; ?>
                                 </tr>
                             <?php endforeach; ?>
@@ -831,7 +979,16 @@ try {
             }
 
             if (printButton) {
-                printButton.addEventListener('click', function() {
+                printButton.addEventListener('click', function () {
+                    const reportTable = document.querySelector('.cr-table');
+                    if (reportTable && window.DataTable && window.jQuery && DataTable.isDataTable(reportTable)) {
+                        const table = jQuery(reportTable).DataTable();
+                        const pageLength = table.page.len();
+                        table.page.len(-1).draw();
+                        window.addEventListener('afterprint', function restorePageLength() {
+                            table.page.len(pageLength).draw();
+                        }, { once: true });
+                    }
                     window.print();
                 });
             }

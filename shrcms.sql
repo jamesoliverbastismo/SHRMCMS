@@ -64,6 +64,29 @@ CREATE TABLE `audit_trail` (
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `clinic_record_history`
+--
+
+CREATE TABLE `clinic_record_history` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `record_type` varchar(80) NOT NULL,
+  `record_id` varchar(100) NOT NULL,
+  `action` varchar(30) NOT NULL,
+  `actor_user_id` int DEFAULT NULL,
+  `actor_name` varchar(100) NOT NULL,
+  `actor_role` varchar(50) NOT NULL,
+  `before_data` longtext,
+  `after_data` longtext,
+  `ip_address` varchar(45) DEFAULT NULL,
+  `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_clinic_history_record` (`record_type`,`record_id`,`created_at`),
+  KEY `idx_clinic_history_actor` (`actor_user_id`,`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 --
 -- Dumping data for table `audit_trail`
 --

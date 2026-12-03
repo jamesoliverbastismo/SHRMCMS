@@ -1,1 +1,3 @@
 /node_modules/
+/vendor/
+/php/Shared/mail-config.local.php

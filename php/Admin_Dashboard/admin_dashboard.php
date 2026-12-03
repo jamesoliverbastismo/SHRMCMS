@@ -12,6 +12,7 @@ if (
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
+require_once __DIR__ . '/admin_profile_photo.php';
 rbacRequireRole(['Administrator'], '../login.php');
 $conn->set_charset('utf8mb4');
 
@@ -129,6 +130,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             );
             $permissionStmt->execute();
             $permissionStmt->close();
+            rbacLog(
+                $conn,
+                'update',
+                'Access Control',
+                'Teacher Course-Year Assignment',
+                (string)$teacherId,
+                'Teacher access permissions saved for a course/year assignment'
+            );
 
             redirectDashboard('Teacher permissions saved.');
         } catch (mysqli_sql_exception $exception) {
@@ -158,6 +167,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $removeStmt->execute();
             $removed = $removeStmt->affected_rows === 1;
             $removeStmt->close();
+            if ($removed) {
+                rbacLog(
+                    $conn,
+                    'revoke',
+                    'Access Control',
+                    'Teacher Course-Year Assignment',
+                    (string)$assignmentId,
+                    'Teacher access permissions revoked'
+                );
+            }
 
             redirectDashboard(
                 $removed
@@ -177,11 +196,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $message = trim($_GET['message'] ?? '');
 $messageType = ($_GET['type'] ?? '') === 'error' ? 'error' : 'success';
 $username = $_SESSION['admin_username'] ?? 'Administrator';
+$adminProfilePhotoUrl = adminProfilePhotoUrl();
+$adminProfileInitials = adminProfileInitials($username);
 rbacLog($conn, 'view', 'Admin Dashboard', 'Page', 'admin_dashboard', 'Administrator dashboard accessed');
 $dashboardError = '';
+$chartError = '';
 $teacherPermissionTablesReady = false;
 $stats = [
-    'accounts' => 0,
+    'users' => 0,
     'students' => 0,
     'staff' => 0,
     'teachers' => 0,
@@ -193,12 +215,19 @@ $recentActivity = [];
 $teachers = [];
 $courseYears = [];
 $teacherAssignments = [];
+$chartData = [
+    'months' => [],
+    'consultations' => [],
+    'healthRecords' => [],
+    'monthlyConsultations' => [],
+    'monthlyHealthRecords' => [],
+    'categories' => ['labels' => [], 'values' => []],
+    'roles' => ['labels' => [], 'values' => []],
+];
 
 try {
     $countQueries = [
-        'accounts' => 'SELECT
-            (SELECT COUNT(*) FROM users) +
-            (SELECT COUNT(*) FROM admin) AS total',
+        'users' => 'SELECT COUNT(*) AS total FROM users',
         'students' => 'SELECT COUNT(*) AS total FROM students',
         'staff' => "SELECT COUNT(*) AS total FROM staff
                     WHERE LOWER(TRIM(role)) <> 'teacher'",
@@ -363,6 +392,88 @@ try {
     error_log('Admin dashboard query failed: ' . $exception->getMessage());
     $dashboardError = 'Some dashboard information could not be loaded. Check the database setup and try again.';
 }
+
+try {
+    $currentMonth = new DateTimeImmutable('first day of this month');
+
+    for ($offset = 11; $offset >= 0; $offset--) {
+        $month = $currentMonth->modify('-' . $offset . ' months');
+        $monthKey = $month->format('Y-m');
+        $chartData['months'][] = $month->format('M Y');
+        $chartData['consultations'][$monthKey] = 0;
+        $chartData['healthRecords'][$monthKey] = 0;
+    }
+
+    $periodStart = $currentMonth->modify('-11 months')->format('Y-m-d');
+    $periodEnd = $currentMonth->modify('+1 month')->format('Y-m-d');
+
+    $consultationTrend = $conn->prepare(
+        "SELECT DATE_FORMAT(consultation_date, '%Y-%m') AS month_key, COUNT(*) AS total
+         FROM consultations
+         WHERE consultation_date >= ? AND consultation_date < ?
+         GROUP BY month_key
+         ORDER BY month_key"
+    );
+    $consultationTrend->bind_param('ss', $periodStart, $periodEnd);
+    $consultationTrend->execute();
+    $consultationRows = $consultationTrend->get_result();
+    while ($row = $consultationRows->fetch_assoc()) {
+        if (array_key_exists($row['month_key'], $chartData['consultations'])) {
+            $chartData['consultations'][$row['month_key']] = (int)$row['total'];
+        }
+    }
+    $consultationTrend->close();
+
+    $healthRecordTrend = $conn->prepare(
+        "SELECT DATE_FORMAT(examination_date, '%Y-%m') AS month_key, COUNT(*) AS total
+         FROM health_documentation
+         WHERE examination_date >= ? AND examination_date < ?
+         GROUP BY month_key
+         ORDER BY month_key"
+    );
+    $healthRecordTrend->bind_param('ss', $periodStart, $periodEnd);
+    $healthRecordTrend->execute();
+    $healthRecordRows = $healthRecordTrend->get_result();
+    while ($row = $healthRecordRows->fetch_assoc()) {
+        if (array_key_exists($row['month_key'], $chartData['healthRecords'])) {
+            $chartData['healthRecords'][$row['month_key']] = (int)$row['total'];
+        }
+    }
+    $healthRecordTrend->close();
+
+    $categoryResult = $conn->query(
+        "SELECT COALESCE(NULLIF(TRIM(reason), ''), 'Not specified') AS category,
+                COUNT(*) AS total
+         FROM consultations
+         GROUP BY category
+         ORDER BY total DESC, category ASC
+         LIMIT 6"
+    );
+    while ($row = $categoryResult->fetch_assoc()) {
+        $chartData['categories']['labels'][] = (string)$row['category'];
+        $chartData['categories']['values'][] = (int)$row['total'];
+    }
+    $categoryResult->free();
+
+    $roleResult = $conn->query(
+        "SELECT COALESCE(NULLIF(TRIM(role), ''), 'Unassigned') AS role_name,
+                COUNT(*) AS total
+         FROM users
+         GROUP BY role_name
+         ORDER BY total DESC, role_name ASC"
+    );
+    while ($row = $roleResult->fetch_assoc()) {
+        $chartData['roles']['labels'][] = (string)$row['role_name'];
+        $chartData['roles']['values'][] = (int)$row['total'];
+    }
+    $roleResult->free();
+
+    $chartData['monthlyConsultations'] = array_values($chartData['consultations']);
+    $chartData['monthlyHealthRecords'] = array_values($chartData['healthRecords']);
+} catch (mysqli_sql_exception $exception) {
+    error_log('Admin dashboard chart query failed: ' . $exception->getMessage());
+    $chartError = 'Some analytics could not be loaded from the available clinic records.';
+}
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -371,43 +482,46 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261117-admin-operations">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261201-compact-search">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261127-role-menu-labels">
+    <link rel="stylesheet" href="../../css/Admin/admin-header.css?v=20261201-shared-admin-header">
+    <link rel="stylesheet" href="../../css/Admin/admin-cards.css?v=20261201-sidebar-states">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/chart.js/dist/chart.umd.min.js" defer></script>
+    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
+    <script src="../../js/admin-dashboard-charts.js?v=20261201-dashboard-theme" defer></script>
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
-<body class="admin-dashboard-body">
+<body class="admin-dashboard-body admin-home-dashboard-body">
     <aside class="admin-sidebar">
         <div class="admin-sidebar-brand">
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
             <div>
                 <h3>SHRCMS</h3>
-                <p>Student Health Record &amp; Clinic Management System</p>
+                <p>Student Health Record &amp; Clinic Management</p>
             </div>
         </div>
         <nav aria-label="Administrator navigation">
-            <a href="admin_dashboard.php" class="active" aria-current="page"><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"> Dashboard</a>
+            <p class="admin-nav-label">ADMIN MENU</p>
+            <a href="admin_dashboard.php" class="active" aria-current="page"><img class="ui-icon" src="../../image/icon-dashboard.svg?v=20261201-grid-icon" alt="" aria-hidden="true"> Dashboard</a>
             <a href="user_management.php"><img class="ui-icon" src="../../image/icon-users.svg" alt="" aria-hidden="true"> User Accounts</a>
             <a href="staff_management.php"><img class="ui-icon" src="../../image/icon-staff.svg" alt="" aria-hidden="true"> Staff Management</a>
             <a href="system_reports.php"><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"> System Reports</a>
             <a href="system_settings.php"><img class="ui-icon" src="../../image/icon-settings.svg" alt="" aria-hidden="true"> Security &amp; Settings</a>
-            <a href="../logout.php" class="logout-link"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout</a>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout</a>
         </nav>
     </aside>
 
     <main class="admin-main-content">
-        <header class="admin-header-bar">
-            <div>
-                <span class="admin-page-eyebrow">ADMINISTRATION</span>
-                <h1>Admin Dashboard</h1>
-            </div>
-            <div class="admin-profile-info">
-                <img src="../../image/logo2.png" alt="">
-                <div class="admin-profile-text">
-                    <h4><?= e($username) ?></h4>
-                    <p>Administrator</p>
-                </div>
-            </div>
-        </header>
+    <?php
+    $adminHeaderTitle = 'Main Dashboard';
+    require __DIR__ . '/admin_header.php';
+    ?>
 
         <div class="admin-dashboard-container">
             <?php if ($message !== ''): ?>
@@ -420,22 +534,14 @@ try {
                 <div class="admin-dashboard-alert is-error" role="alert"><?= e($dashboardError) ?></div>
             <?php endif; ?>
 
-            <section aria-labelledby="overview-heading">
-                <div class="admin-dashboard-section-heading">
-                    <div>
-                        <h2 id="overview-heading">System overview</h2>
-                        <p>Current account and clinic activity at a glance.</p>
-                    </div>
-                    <a class="admin-text-link" href="system_reports.php">View all reports <span aria-hidden="true">→</span></a>
-                </div>
-
+            <section aria-label="System overview">
                 <div class="admin-stats-grid admin-stats-grid-wide">
                     <article class="admin-stat-card users">
                         <div class="admin-stat-header">
-                            <span>User &amp; admin accounts</span>
+                            <span>Users</span>
                             <img class="ui-icon" src="../../image/icon-users.svg" alt="" aria-hidden="true">
                         </div>
-                        <strong class="admin-stat-number"><?= number_format($stats['accounts']) ?></strong>
+                        <strong class="admin-stat-number"><?= number_format($stats['users']) ?></strong>
                         <a href="user_management.php">Manage accounts →</a>
                     </article>
                     <article class="admin-stat-card students">
@@ -456,7 +562,7 @@ try {
                     </article>
                     <article class="admin-stat-card consultations">
                         <div class="admin-stat-header">
-                            <span>Clinic visits</span>
+                            <span>Consultations</span>
                             <img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true">
                         </div>
                         <strong class="admin-stat-number"><?= number_format($stats['consultations']) ?></strong>
@@ -479,6 +585,66 @@ try {
                         <a href="user_management.php?search=Teacher">View teacher accounts →</a>
                     </article>
                 </div>
+            </section>
+
+            <section class="admin-analytics-grid" aria-label="Clinic and account analytics">
+                <?php if ($chartError !== ''): ?>
+                    <div class="admin-dashboard-alert is-error admin-chart-alert" role="status"><?= e($chartError) ?></div>
+                <?php endif; ?>
+                <article class="admin-chart-card admin-chart-card-wide">
+                    <div class="admin-chart-heading">
+                        <div>
+                            <h2>Consultation trends</h2>
+                            <p>Monthly clinic consultations over the past 12 months.</p>
+                        </div>
+                        <span class="admin-chart-period">Last 12 months</span>
+                    </div>
+                    <div class="admin-chart-frame">
+                        <canvas id="consultation-trend-chart" role="img"
+                                aria-label="Line chart showing monthly clinic consultations over the last 12 months"></canvas>
+                        <p class="admin-chart-empty" hidden>No consultation data is available for this period.</p>
+                    </div>
+                </article>
+                <article class="admin-chart-card admin-chart-card-wide">
+                    <div class="admin-chart-heading">
+                        <div>
+                            <h2>Monthly clinic activity</h2>
+                            <p>Consultations and documented health records by month.</p>
+                        </div>
+                        <span class="admin-chart-period">Last 12 months</span>
+                    </div>
+                    <div class="admin-chart-frame">
+                        <canvas id="clinic-activity-chart" role="img"
+                                aria-label="Bar chart comparing monthly consultations and health records"></canvas>
+                        <p class="admin-chart-empty" hidden>No clinic activity data is available for this period.</p>
+                    </div>
+                </article>
+                <article class="admin-chart-card">
+                    <div class="admin-chart-heading">
+                        <div>
+                            <h2>Consultation categories</h2>
+                            <p>Top recorded consultation reasons.</p>
+                        </div>
+                    </div>
+                    <div class="admin-chart-frame admin-chart-frame-doughnut">
+                        <canvas id="consultation-category-chart" role="img"
+                                aria-label="Doughnut chart showing consultations grouped by recorded reason"></canvas>
+                        <p class="admin-chart-empty" hidden>No consultation categories are available.</p>
+                    </div>
+                </article>
+                <article class="admin-chart-card">
+                    <div class="admin-chart-heading">
+                        <div>
+                            <h2>User distribution</h2>
+                            <p>Portal user accounts grouped by their stored role.</p>
+                        </div>
+                    </div>
+                    <div class="admin-chart-frame admin-chart-frame-doughnut">
+                        <canvas id="user-role-chart" role="img"
+                                aria-label="Doughnut chart showing portal user accounts grouped by role"></canvas>
+                        <p class="admin-chart-empty" hidden>No user role data is available.</p>
+                    </div>
+                </article>
             </section>
 
             <section class="admin-operations-grid" aria-label="Administration tools">
@@ -686,6 +852,10 @@ try {
             </section>
         </div>
     </main>
+    <script id="admin-dashboard-chart-data" type="application/json"><?= json_encode(
+        $chartData,
+        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+    ) ?></script>
 </body>
 
 </html>

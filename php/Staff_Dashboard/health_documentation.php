@@ -1,9 +1,8 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
+declare(strict_types=1);
 
 session_start();
+require_once __DIR__ . '/staff_profile_photo.php';
 if (!empty($_SESSION['must_change_password'])) {
     header('Location: ../change_initial_password.php');
     exit();
@@ -11,7 +10,8 @@ if (!empty($_SESSION['must_change_password'])) {
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
-rbacRequireRole(['Staff', 'Administrator'], '../login.php');
+require_once __DIR__ . '/../Shared/bootstrap.php';
+rbacRequireRole(['Staff'], '../login.php');
 
 if (
     !isset($_SESSION['admin_logged_in']) ||
@@ -19,7 +19,7 @@ if (
     !isset($_SESSION['user_role']) ||
     !in_array(
         $_SESSION['user_role'],
-        ['Staff', 'Administrator'],
+        ['Staff'],
         true
     )
 ) {
@@ -28,6 +28,7 @@ if (
 }
 
 $username = $_SESSION['admin_username'] ?? 'Clinic Staff';
+$profilePhotoUrl = staffProfilePhotoUrl();
 
 if (!isset($conn) || !($conn instanceof mysqli)) {
     die('Database connection error. Check your db.php configuration.');
@@ -131,34 +132,79 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $certificateCode = 'MC-' . strtoupper(bin2hex(random_bytes(16)));
         $examDate = $issuedDate;
 
-        $stmt = $conn->prepare(
-            "UPDATE med_cert_requests
-             SET status = 'Approved', height_cm = ?, weight_kg = ?, temperature = ?,
-                 blood_pressure = ?, physical_findings = ?, diagnosis = ?,
-                 recommendation = ?, qr_code_hash = ?, approved_by = ?,
-                 issued_date = ?, examination_date = ?
-             WHERE id = ?
-               AND (status = 'Pending'
-                    OR (status = 'Approved' AND (qr_code_hash IS NULL OR qr_code_hash = '')))"
+        rbacEnsureClinicalHistoryTable($conn);
+        $historyTransactionStarted = false;
+        try {
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
+            $beforeData = rbacFetchClinicalRecordSnapshot($conn, 'med_cert_requests', $reqId);
+            if (!$beforeData) {
+                throw new RuntimeException('Medical certificate request was not found.');
+            }
+
+            $stmt = $conn->prepare(
+                "UPDATE med_cert_requests
+                 SET status = 'Approved', height_cm = ?, weight_kg = ?, temperature = ?,
+                     blood_pressure = ?, physical_findings = ?, diagnosis = ?,
+                     recommendation = ?, qr_code_hash = ?, approved_by = ?,
+                     issued_date = ?, examination_date = ?
+                 WHERE id = ?
+                   AND (status = 'Pending'
+                        OR (status = 'Approved' AND (qr_code_hash IS NULL OR qr_code_hash = '')))"
+            );
+            $stmt->bind_param(
+                str_repeat('s', 11) . 'i',
+                $height,
+                $weight,
+                $temperature,
+                $bloodPressure,
+                $physicalFindings,
+                $diagnosis,
+                $recommendation,
+                $certificateCode,
+                $approvedBy,
+                $issuedDate,
+                $examDate,
+                $reqId
+            );
+            $stmt->execute();
+            $approved = $stmt->affected_rows;
+            $stmt->close();
+
+            $afterData = rbacFetchClinicalRecordSnapshot($conn, 'med_cert_requests', $reqId);
+            if (
+                !$approved ||
+                !$afterData ||
+                !rbacLogClinicalHistory(
+                    $conn,
+                    'Medical Certificate Request',
+                    (string)$reqId,
+                    'approve',
+                    $beforeData,
+                    $afterData
+                )
+            ) {
+                throw new RuntimeException('Unable to save the approval history.');
+            }
+
+            $conn->commit();
+            $historyTransactionStarted = false;
+        } catch (mysqli_sql_exception | RuntimeException $exception) {
+            if ($historyTransactionStarted) {
+                $conn->rollback();
+            }
+            error_log('Medical certificate approval failed: ' . $exception->getMessage());
+            goBack('The request could not be approved and documented. Please try again.', 'error');
+        }
+
+        rbacLog(
+            $conn,
+            'approve',
+            'Health Documentation',
+            'Medical Certificate Request',
+            (string)$reqId,
+            'Certificate request approved and examination recorded'
         );
-        $stmt->bind_param(
-            str_repeat('s', 11) . 'i',
-            $height,
-            $weight,
-            $temperature,
-            $bloodPressure,
-            $physicalFindings,
-            $diagnosis,
-            $recommendation,
-            $certificateCode,
-            $approvedBy,
-            $issuedDate,
-            $examDate,
-            $reqId
-        );
-        $stmt->execute();
-        $approved = $stmt->affected_rows;
-        $stmt->close();
 
         goBack(
             $approved
@@ -175,16 +221,61 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             goBack('Invalid request ID.', 'error');
         }
 
-        $stmt = $conn->prepare(
-            "UPDATE med_cert_requests
-             SET status = 'Rejected'
-             WHERE id = ? AND qr_code_hash IS NULL
-               AND status IN ('Pending', 'Approved')"
+        rbacEnsureClinicalHistoryTable($conn);
+        $historyTransactionStarted = false;
+        try {
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
+            $beforeData = rbacFetchClinicalRecordSnapshot($conn, 'med_cert_requests', $reqId);
+            if (!$beforeData) {
+                throw new RuntimeException('Medical certificate request was not found.');
+            }
+
+            $stmt = $conn->prepare(
+                "UPDATE med_cert_requests
+                 SET status = 'Rejected'
+                 WHERE id = ? AND qr_code_hash IS NULL
+                   AND status IN ('Pending', 'Approved')"
+            );
+            $stmt->bind_param('i', $reqId);
+            $stmt->execute();
+            $rejected = $stmt->affected_rows;
+            $stmt->close();
+
+            $afterData = rbacFetchClinicalRecordSnapshot($conn, 'med_cert_requests', $reqId);
+            if (
+                !$rejected ||
+                !$afterData ||
+                !rbacLogClinicalHistory(
+                    $conn,
+                    'Medical Certificate Request',
+                    (string)$reqId,
+                    'reject',
+                    $beforeData,
+                    $afterData
+                )
+            ) {
+                throw new RuntimeException('Unable to save the rejection history.');
+            }
+
+            $conn->commit();
+            $historyTransactionStarted = false;
+        } catch (mysqli_sql_exception | RuntimeException $exception) {
+            if ($historyTransactionStarted) {
+                $conn->rollback();
+            }
+            error_log('Medical certificate rejection failed: ' . $exception->getMessage());
+            goBack('The request could not be rejected and documented. Please try again.', 'error');
+        }
+
+        rbacLog(
+            $conn,
+            'reject',
+            'Health Documentation',
+            'Medical Certificate Request',
+            (string)$reqId,
+            'Certificate request rejected'
         );
-        $stmt->bind_param('i', $reqId);
-        $stmt->execute();
-        $rejected = $stmt->affected_rows;
-        $stmt->close();
 
         goBack(
             $rejected
@@ -327,7 +418,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $certificateCode = 'MC-' . strtoupper(bin2hex(random_bytes(16)));
         $requestStatus = 'Approved';
 
+        rbacEnsureClinicalHistoryTable($conn);
+        $historyTransactionStarted = false;
         try {
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
             $stmt = $conn->prepare(
                 'INSERT INTO med_cert_requests (
                     student_id, student_id_no, purpose, status, student_name,
@@ -381,9 +476,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->execute();
             $requestId = (int)$stmt->insert_id;
             $stmt->close();
+            $afterData = rbacFetchClinicalRecordSnapshot($conn, 'med_cert_requests', $requestId);
+            if (!$afterData || !rbacLogClinicalHistory(
+                $conn,
+                'Walk-In Medical Certificate',
+                (string)$requestId,
+                'create',
+                null,
+                $afterData
+            )) {
+                throw new RuntimeException('Unable to record walk-in certificate history.');
+            }
+            $conn->commit();
+            $historyTransactionStarted = false;
+            rbacLog(
+                $conn,
+                'create',
+                'Health Documentation',
+                'Walk-In Medical Certificate',
+                (string)$requestId,
+                'Walk-in examination and certificate recorded'
+            );
             header('Location: ../print_medical_certificate_request.php?id=' . $requestId);
             exit();
-        } catch (mysqli_sql_exception $exception) {
+        } catch (mysqli_sql_exception | RuntimeException $exception) {
+            if ($historyTransactionStarted) {
+                $conn->rollback();
+            }
             error_log('Walk-in medical certificate creation failed: ' . $exception->getMessage());
             goBack('The walk-in certificate could not be saved. Check the student details and try again.', 'error');
         }
@@ -422,6 +541,7 @@ if ($searchTerm === '') {
     $requestStmt->execute();
     $medCertRequests = $requestStmt->get_result();
 }
+sendSecurityHeaders();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -431,10 +551,16 @@ if ($searchTerm === '') {
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Health Documentation | SHRCMS</title>
 
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261115-staff-brand-alignment">
-    <link rel="stylesheet" href="../../css/Staff/health-documentation.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
+    <link rel="stylesheet" href="../../css/Staff/health-documentation.css?v=20261126-header-alignment">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/staff-dashboard.js?v=20261201-staff-header-controls" defer></script>
 
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
 <body class="staff-dashboard-body">
@@ -444,17 +570,16 @@ if ($searchTerm === '') {
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
             <div>
                 <strong>SHRCMS</strong>
-                <span>Clinic Management</span>
+                <span>Student Health Record</span>
             </div>
         </div>
 
+        <p class="sidebar-label">STAFF MENU</p>
         <nav class="staff-nav">
-            <p class="staff-nav-label">MAIN MENU</p>
             <a href="staff_dashboard.php"><span><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"></span> Dashboard</a>
             <a href="clinic_consultation.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Clinic Consultation</a>
+            <a href="student_profiles.php"><span><img class="ui-icon" src="../../image/icon-student.svg" alt="" aria-hidden="true"></span> Student Profiles</a>
             <a href="clinic_operations.php?view=passes"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Clinic Passes</a>
-            <a href="clinic_operations.php?view=referrals"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Referrals</a>
-            <a href="clinic_operations.php?view=incidents"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Incidents</a>
             <a href="health_documentation.php" class="active"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Health Documentation</a>
             <a href="medical_examinations.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medical Examinations</a>
             <a href="scan_medical_certificate.php"><span><img class="ui-icon" src="../../image/icon-certificate.svg" alt="" aria-hidden="true"></span> Verify Certificate</a>
@@ -464,31 +589,29 @@ if ($searchTerm === '') {
 
             <p class="staff-nav-label">REPORTS</p>
             <a href="clinic_reports.php"><span><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"></span> Clinic Reports</a>
+            <?php if (($_SESSION['user_role'] ?? '') === 'Staff'): ?>
+                <a href="staff_profile.php"><span><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span> My Profile</a>
+            <?php endif; ?>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');">
+                <span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout
+            </a>
         </nav>
-
-        <a href="../logout.php" class="staff-logout" onclick="return confirm('Are you sure you want to log out?');">
-            <img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Log Out
-        </a>
     </aside>
 
     <main class="staff-main">
         <header class="staff-header">
             <div>
-                <p class="staff-eyebrow">CLINIC MANAGEMENT</p>
-                <h1>Health Documentation</h1>
-                <p class="staff-header-subtitle">
-                    Review certificate requests, complete physical exams, and generate QR-verified certificates.
+                <p class="staff-page-breadcrumb">
+                    <span>Pages</span>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page">Health Documentation</span>
                 </p>
-                <a class="hd-button hd-button-primary" href="#walk-in-certificate">Add Med Cert</a>
+                <h1>Health Documentation</h1>
+                <p class="hd-privacy-note">SHRCMS stores information entered by authorized clinic personnel; it does not diagnose, prescribe, or make medical-clearance decisions.</p>
+                <a class="hd-button hd-button-primary hd-header-add-button" href="#walk-in-certificate">Add Med Cert</a>
             </div>
-
-            <div class="staff-user">
-                <img src="../../image/logo2.png" alt="Staff profile">
-                <div>
-                    <strong><?= e($username) ?></strong>
-                    <small>Clinic Staff</small>
-                </div>
-            </div>
+            <?php require __DIR__ . '/staff-header-controls.php'; ?>
         </header>
 
         <section class="hd-content">
@@ -534,6 +657,7 @@ if ($searchTerm === '') {
                         <tbody>
                             <?php if ($medCertRequests && $medCertRequests->num_rows > 0): ?>
                                 <?php while ($r = $medCertRequests->fetch_assoc()): ?>
+                                    <?php $historyRecordType = empty($r['student_id']) ? 'Walk-In Medical Certificate' : 'Medical Certificate Request'; ?>
                                     <tr>
                                         <td>
                                             <strong><?= e($r['request_student_name'] ?: 'Student') ?></strong><br>
@@ -568,6 +692,7 @@ if ($searchTerm === '') {
                                             <span class="status-badge status-<?= e($r['status']) ?>"><?= e($r['status']) ?></span>
                                         </td>
                                         <td>
+                                            <a class="hd-button hd-button-light" href="clinic_record_history.php?type=<?= rawurlencode($historyRecordType) ?>&amp;id=<?= (int)$r['id'] ?>">View History</a>
                                             <?php if (
                                                 $r['status'] === 'Pending' ||
                                                 ($r['status'] === 'Approved' && empty($r['qr_code_hash']))
@@ -583,7 +708,7 @@ if ($searchTerm === '') {
                                                         <label>Temperature (°C)<input type="number" name="temperature" min="25" max="45" step="0.1"></label>
                                                         <label>Blood pressure<input type="text" name="blood_pressure" maxlength="20" placeholder="120/80"></label>
                                                         <label class="hd-approval-wide">Physical examination findings<textarea name="physical_findings" rows="3" maxlength="5000" required></textarea></label>
-                                                        <label class="hd-approval-wide">Staff assessment / diagnosis<textarea name="diagnosis" rows="2" maxlength="3000"></textarea></label>
+                                                        <label class="hd-approval-wide">Clinician's recorded assessment (if applicable)<textarea name="diagnosis" rows="2" maxlength="3000"></textarea></label>
                                                         <label class="hd-approval-wide">Recommendations<textarea name="recommendation" rows="2" maxlength="3000"></textarea></label>
                                                     </div>
                                                     <button type="submit" class="hd-button hd-button-primary">Save physical exam &amp; approve certificate</button>
@@ -769,7 +894,7 @@ if ($searchTerm === '') {
                             <textarea name="physical_findings" id="walkin_physical_findings" rows="4" maxlength="5000" required></textarea>
                         </div>
                         <div class="hd-field hd-field-wide">
-                            <label for="walkin_diagnosis">Staff assessment / diagnosis</label>
+                            <label for="walkin_diagnosis">Clinician's recorded assessment (if applicable)</label>
                             <textarea name="diagnosis" id="walkin_diagnosis" rows="3" maxlength="3000"></textarea>
                         </div>
                         <div class="hd-field hd-field-wide">
@@ -794,6 +919,7 @@ if ($searchTerm === '') {
 
     </main>
 
+<script src="../../js/site-interactions.js" defer></script>
 </body>
 
 </html>

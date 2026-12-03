@@ -4,19 +4,20 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 session_start();
+require_once __DIR__ . '/staff_profile_photo.php';
 if (!empty($_SESSION['must_change_password'])) {
     header('Location: ../change_initial_password.php');
     exit();
 }
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
-rbacRequireRole(['Staff', 'Administrator'], '../login.php');
+rbacRequireRole(['Staff'], '../login.php');
 
 if (
     !isset($_SESSION['admin_logged_in']) ||
     $_SESSION['admin_logged_in'] !== true ||
     !isset($_SESSION['user_role']) ||
-    !in_array($_SESSION['user_role'], ['Staff', 'Administrator'], true)
+    !in_array($_SESSION['user_role'],     ['Staff'], true)
 ) {
     header('Location: ../login.php');
     exit();
@@ -116,6 +117,7 @@ if (
     } elseif (strlen($remarks) > 5000) {
         $error_msg = 'Remarks must not exceed 5,000 characters.';
     } else {
+        $historyTransactionStarted = false;
         try {
             $check = $conn->prepare(
                 "SELECT id FROM students WHERE id = ? LIMIT 1"
@@ -132,6 +134,18 @@ if (
                 $studentIdInt = (int)$student_id;
 
                 if ($edit_id > 0) {
+                    rbacEnsureClinicalHistoryTable($conn);
+                    $conn->begin_transaction();
+                    $historyTransactionStarted = true;
+                    $beforeData = rbacFetchClinicalRecordSnapshot(
+                        $conn,
+                        'consultations',
+                        $edit_id
+                    );
+                    if (!$beforeData) {
+                        throw new InvalidArgumentException('The consultation record was not found.');
+                    }
+
                     $auditStamp = "\n[Updated on " . date('Y-m-d H:i') . " by " . $staff_name . "]";
                     $cleanRemarks = preg_replace('/\n\[Updated on [^\]]+\]$/', '', $remarks) ?? $remarks;
                     $tracedRemarks = mb_substr($cleanRemarks . $auditStamp, 0, 5000);
@@ -152,6 +166,23 @@ if (
                     );
                     $stmt->execute();
                     $stmt->close();
+                    $afterData = rbacFetchClinicalRecordSnapshot(
+                        $conn,
+                        'consultations',
+                        $edit_id
+                    );
+                    if (!$afterData || !rbacLogClinicalHistory(
+                        $conn,
+                        'Consultation',
+                        (string)$edit_id,
+                        'update',
+                        $beforeData,
+                        $afterData
+                    )) {
+                        throw new RuntimeException('Unable to record consultation history.');
+                    }
+                    $conn->commit();
+                    $historyTransactionStarted = false;
                     rbacLog(
                         $conn,
                         'update',
@@ -162,8 +193,11 @@ if (
                     );
 
                     $_SESSION['consultation_flash'] =
-                        'Clinic visit entry updated with traceable revision note.';
+                        'Clinic visit entry updated with a saved version history.';
                 } else {
+                    rbacEnsureClinicalHistoryTable($conn);
+                    $conn->begin_transaction();
+                    $historyTransactionStarted = true;
                     $stmt = $conn->prepare(
                         "INSERT INTO consultations
                         (student_id, consultation_date, reason, remarks, staff_name)
@@ -180,6 +214,23 @@ if (
                     $stmt->execute();
                     $stmt->close();
                     $newConsultationId = (int)$conn->insert_id;
+                    $afterData = rbacFetchClinicalRecordSnapshot(
+                        $conn,
+                        'consultations',
+                        $newConsultationId
+                    );
+                    if (!$afterData || !rbacLogClinicalHistory(
+                        $conn,
+                        'Consultation',
+                        (string)$newConsultationId,
+                        'create',
+                        null,
+                        $afterData
+                    )) {
+                        throw new RuntimeException('Unable to record consultation history.');
+                    }
+                    $conn->commit();
+                    $historyTransactionStarted = false;
                     rbacLog(
                         $conn,
                         'create',
@@ -197,6 +248,9 @@ if (
                 exit();
             }
         } catch (Throwable $ex) {
+            if ($historyTransactionStarted) {
+                $conn->rollback();
+            }
             error_log('Consultation save error: ' . $ex->getMessage());
             $error_msg = 'Unable to save the consultation record. Please check your database structure and try again.';
         }
@@ -340,6 +394,7 @@ try {
 }
 
 $username = e($_SESSION['admin_username'] ?? 'Staff');
+$profilePhotoUrl = staffProfilePhotoUrl();
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -349,9 +404,15 @@ $username = e($_SESSION['admin_username'] ?? 'Staff');
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Clinic Consultation - SHRCMS</title>
 
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261115-staff-admin-alignment">
-    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
+    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261122-buttons-final">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/staff-dashboard.js?v=20261201-staff-header-controls" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
 <body class="staff-dashboard-body">
@@ -361,18 +422,17 @@ $username = e($_SESSION['admin_username'] ?? 'Staff');
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
             <div>
                 <h2>SHRCMS</h2>
-                <p>Clinic Management</p>
+                <p>Student Health Record</p>
             </div>
         </a>
 
-        <p class="sidebar-label">MAIN MENU</p>
+        <p class="sidebar-label">STAFF MENU</p>
 
         <nav class="staff-nav">
             <a href="staff_dashboard.php"><span><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"></span> Dashboard</a>
             <a href="clinic_consultation.php" class="active"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Clinic Consultation</a>
+            <a href="student_profiles.php"><span><img class="ui-icon" src="../../image/icon-student.svg" alt="" aria-hidden="true"></span> Student Profiles</a>
             <a href="clinic_operations.php?view=passes"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Clinic Passes</a>
-            <a href="clinic_operations.php?view=referrals"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Referrals</a>
-            <a href="clinic_operations.php?view=incidents"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Incidents</a>
             <a href="health_documentation.php"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Health Documentation</a>
             <a href="medical_examinations.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medical Examinations</a>
             <a href="scan_medical_certificate.php"><span><img class="ui-icon" src="../../image/icon-certificate.svg" alt="" aria-hidden="true"></span> Verify Certificate</a>
@@ -382,33 +442,27 @@ $username = e($_SESSION['admin_username'] ?? 'Staff');
 
             <p class="sidebar-label">REPORTS</p>
             <a href="clinic_reports.php"><span><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"></span> Clinic Reports</a>
-            <a href="../logout.php" class="logout-link"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
+            <?php if (($_SESSION['user_role'] ?? '') === 'Staff'): ?>
+                <a href="staff_profile.php"><span><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span> My Profile</a>
+            <?php endif; ?>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
         </nav>
 
-        <div class="sidebar-bottom">
-            <p>Student Health Record</p>
-            <small>Clinic Management System</small>
-        </div>
     </aside>
 
     <main class="staff-main">
 
         <header class="staff-header">
             <div>
-                <p class="page-eyebrow">STUDENT HEALTH SERVICES</p>
-                <h1>Clinic Consultation &amp; Visit Documentation</h1>
-                <p class="header-subtitle">
-                    Document student clinic visits, reported concerns, first-aid/referral notes, and follow-up details. This module supports clinic documentation only and does not perform independent diagnosis or automated prescribing.
+                <p class="staff-page-breadcrumb">
+                    <span>Pages</span>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page">Clinic Consultation &amp; Visit Documentation</span>
                 </p>
+                <h1>Clinic Consultation &amp; Visit Documentation</h1>
             </div>
-
-            <div class="staff-user">
-                <img src="../../image/logo2.png" alt="Staff profile">
-                <div>
-                    <strong><?= $username ?></strong>
-                    <span>Clinic Staff</span>
-                </div>
-            </div>
+            <?php require __DIR__ . '/staff-header-controls.php'; ?>
         </header>
 
         <?php if ($success_msg !== ''): ?>
@@ -618,6 +672,7 @@ $username = e($_SESSION['admin_username'] ?? 'Staff');
                                     <td><?= e($record['staff_name']) ?></td>
                                     <td>
                                         <a href="clinic_consultation.php?edit=<?= (int)$record['id'] ?>">Edit</a>
+                                        <a href="clinic_record_history.php?type=Consultation&amp;id=<?= (int)$record['id'] ?>">View History</a>
                                     </td>
                                 </tr>
                             <?php endforeach; ?>

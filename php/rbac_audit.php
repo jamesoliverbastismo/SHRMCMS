@@ -98,28 +98,35 @@ function rbacEnsureTeacherReturnSchema(mysqli $conn): void
 
 function rbacEnsureAuditTable(mysqli $conn): void
 {
-    @$conn->query(
-        'CREATE TABLE IF NOT EXISTS audit_trail (
-            id INT NOT NULL AUTO_INCREMENT,
-            actor_name VARCHAR(100) NOT NULL,
-            actor_role VARCHAR(50) NOT NULL,
-            actor_user_id INT DEFAULT NULL,
-            action VARCHAR(100) NOT NULL,
-            module VARCHAR(100) NOT NULL,
-            record_type VARCHAR(100) DEFAULT NULL,
-            record_id VARCHAR(100) DEFAULT NULL,
-            details TEXT DEFAULT NULL,
-            ip_address VARCHAR(45) DEFAULT NULL,
-            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-            PRIMARY KEY (id),
-            INDEX idx_audit_created (created_at),
-            INDEX idx_audit_actor_role (actor_role),
-            INDEX idx_audit_module (module)
-        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
-    );
+    try {
+        $created = $conn->query(
+            'CREATE TABLE IF NOT EXISTS audit_trail (
+                id INT NOT NULL AUTO_INCREMENT,
+                actor_name VARCHAR(100) NOT NULL,
+                actor_role VARCHAR(50) NOT NULL,
+                actor_user_id INT DEFAULT NULL,
+                action VARCHAR(100) NOT NULL,
+                module VARCHAR(100) NOT NULL,
+                record_type VARCHAR(100) DEFAULT NULL,
+                record_id VARCHAR(100) DEFAULT NULL,
+                details TEXT DEFAULT NULL,
+                ip_address VARCHAR(45) DEFAULT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                INDEX idx_audit_created (created_at),
+                INDEX idx_audit_actor_role (actor_role),
+                INDEX idx_audit_module (module)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        if (!$created) {
+            error_log('Unable to ensure audit_trail table: ' . $conn->error);
+        }
+    } catch (mysqli_sql_exception $exception) {
+        error_log('Unable to ensure audit_trail table: ' . $exception->getMessage());
+    }
 }
 
-function rbacLog(mysqli $conn, string $action, string $module, string $recordType = '', string $recordId = '', string $details = ''): void
+function rbacLog(mysqli $conn, string $action, string $module, string $recordType = '', string $recordId = '', string $details = ''): bool
 {
     rbacEnsureAuditTable($conn);
     $actorName = (string)($_SESSION['admin_username'] ?? 'Unknown');
@@ -135,29 +142,173 @@ function rbacLog(mysqli $conn, string $action, string $module, string $recordTyp
         $actorUserId = 0;
     }
 
-    $stmt = @$conn->prepare(
-        'INSERT INTO audit_trail
-         (actor_name, actor_role, actor_user_id, action, module, record_type, record_id, details, ip_address)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
-    );
-    if (!$stmt) {
+    try {
+        $stmt = $conn->prepare(
+            'INSERT INTO audit_trail
+             (actor_name, actor_role, actor_user_id, action, module, record_type, record_id, details, ip_address)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        if (!$stmt) {
+            error_log('Unable to prepare audit event: ' . $conn->error);
+            return false;
+        }
+
+        $recordType = $recordType !== '' ? $recordType : null;
+        $recordId = $recordId !== '' ? $recordId : null;
+        $details = $details !== '' ? $details : null;
+        $stmt->bind_param(
+            'ssissssss',
+            $actorName,
+            $actorRole,
+            $actorUserId,
+            $action,
+            $module,
+            $recordType,
+            $recordId,
+            $details,
+            $ipAddress
+        );
+        $logged = $stmt->execute();
+        if (!$logged) {
+            error_log('Unable to write audit event: ' . $stmt->error);
+        }
+        $stmt->close();
+
+        return $logged;
+    } catch (mysqli_sql_exception $exception) {
+        error_log('Unable to write audit event: ' . $exception->getMessage());
+        return false;
+    }
+}
+
+function rbacEnsureClinicalHistoryTable(mysqli $conn): void
+{
+    static $tableReady = false;
+    if ($tableReady) {
         return;
     }
-    $recordType = $recordType !== '' ? $recordType : null;
-    $recordId = $recordId !== '' ? $recordId : null;
-    $details = $details !== '' ? $details : null;
-    $stmt->bind_param(
-        'ssissssss',
-        $actorName,
-        $actorRole,
-        $actorUserId,
-        $action,
-        $module,
-        $recordType,
-        $recordId,
-        $details,
-        $ipAddress
-    );
-    @$stmt->execute();
+
+    try {
+        $created = $conn->query(
+            'CREATE TABLE IF NOT EXISTS clinic_record_history (
+                id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+                record_type VARCHAR(80) NOT NULL,
+                record_id VARCHAR(100) NOT NULL,
+                action VARCHAR(30) NOT NULL,
+                actor_user_id INT DEFAULT NULL,
+                actor_name VARCHAR(100) NOT NULL,
+                actor_role VARCHAR(50) NOT NULL,
+                before_data LONGTEXT DEFAULT NULL,
+                after_data LONGTEXT DEFAULT NULL,
+                ip_address VARCHAR(45) DEFAULT NULL,
+                created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (id),
+                INDEX idx_clinic_history_record (record_type, record_id, created_at),
+                INDEX idx_clinic_history_actor (actor_user_id, created_at)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+        );
+        if (!$created) {
+            error_log('Unable to ensure clinic_record_history table: ' . $conn->error);
+        } else {
+            $tableReady = true;
+        }
+    } catch (mysqli_sql_exception $exception) {
+        error_log('Unable to ensure clinic_record_history table: ' . $exception->getMessage());
+    }
+}
+
+function rbacFetchClinicalRecordSnapshot(mysqli $conn, string $table, int $recordId): ?array
+{
+    $allowedTables = [
+        'consultations',
+        'medical_examinations',
+        'clinic_passes',
+        'clinic_referrals',
+        'incident_records',
+        'med_cert_requests'
+    ];
+    if (!in_array($table, $allowedTables, true) || $recordId < 1) {
+        throw new InvalidArgumentException('Invalid clinical history record lookup.');
+    }
+
+    $stmt = $conn->prepare("SELECT * FROM `{$table}` WHERE id = ? LIMIT 1");
+    if (!$stmt) {
+        throw new mysqli_sql_exception('Unable to prepare clinical history snapshot query: ' . $conn->error);
+    }
+
+    $stmt->bind_param('i', $recordId);
+    $stmt->execute();
+    $snapshot = $stmt->get_result()->fetch_assoc();
     $stmt->close();
+
+    return $snapshot ?: null;
+}
+
+function rbacLogClinicalHistory(
+    mysqli $conn,
+    string $recordType,
+    string $recordId,
+    string $action,
+    ?array $beforeData,
+    ?array $afterData
+): bool {
+    $beforeJson = $beforeData === null
+        ? null
+        : json_encode($beforeData, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    $afterJson = $afterData === null
+        ? null
+        : json_encode($afterData, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+
+    if (
+        ($beforeData !== null && $beforeJson === false) ||
+        ($afterData !== null && $afterJson === false)
+    ) {
+        error_log('Unable to serialize clinic record history snapshot.');
+        return false;
+    }
+
+    $actorUserId = (int)($_SESSION['user_id'] ?? 0);
+    $actorName = mb_substr((string)($_SESSION['admin_username'] ?? 'Unknown'), 0, 100);
+    $actorRole = mb_substr((string)($_SESSION['user_role'] ?? 'Unknown'), 0, 50);
+    $ipAddress = substr(
+        trim((string)($_SERVER['REMOTE_ADDR'] ?? $_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')),
+        0,
+        45
+    );
+
+    try {
+        $stmt = $conn->prepare(
+            'INSERT INTO clinic_record_history
+             (record_type, record_id, action, actor_user_id, actor_name, actor_role,
+              before_data, after_data, ip_address)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        );
+        if (!$stmt) {
+            error_log('Unable to prepare clinic history event: ' . $conn->error);
+            return false;
+        }
+
+        $stmt->bind_param(
+            'sssisssss',
+            $recordType,
+            $recordId,
+            $action,
+            $actorUserId,
+            $actorName,
+            $actorRole,
+            $beforeJson,
+            $afterJson,
+            $ipAddress
+        );
+        $logged = $stmt->execute();
+        if (!$logged) {
+            error_log('Unable to write clinic history event: ' . $stmt->error);
+        }
+        $stmt->close();
+
+        return $logged;
+    } catch (mysqli_sql_exception $exception) {
+        error_log('Unable to write clinic history event: ' . $exception->getMessage());
+        return false;
+    }
 }

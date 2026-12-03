@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/student_helper.php';
+require_once __DIR__ . '/student_profile_photo.php';
 requireStudentSession();
 
 require_once __DIR__ . '/../db.php';
@@ -18,9 +19,15 @@ $student = findLinkedStudent(
     $sessionEmail,
     'id, student_id_no, fullname'
 );
+$profilePhotoUrl = studentProfilePhotoUrl(
+    $student ? (string)$student['student_id_no'] : ''
+);
 $records = [];
+$medicalExaminationRecords = [];
 $errorMessage = '';
-$search = trim($_GET['search'] ?? '');
+$search = is_string($_GET['search'] ?? null)
+    ? mb_substr(trim($_GET['search']), 0, 100)
+    : '';
 
 if ($student) {
     $username = $student['fullname'];
@@ -98,13 +105,53 @@ if ($student) {
             $errorMessage = 'Unable to retrieve health records.';
         }
     }
+
+    $medicalExaminationStmt = $conn->prepare(
+        'SELECT
+            id,
+            examination_date,
+            academic_year,
+            height_cm,
+            weight_kg,
+            temperature,
+            blood_pressure
+         FROM medical_examinations
+         WHERE student_id = ?
+           AND (
+                ? = \'\'
+                OR CAST(examination_date AS CHAR) LIKE ?
+                OR COALESCE(academic_year, \'\') LIKE ?
+           )
+         ORDER BY examination_date DESC, id DESC'
+    );
+
+    if ($medicalExaminationStmt) {
+        $studentDatabaseId = (int)$student['id'];
+        $searchTerm = '%' . $search . '%';
+        $medicalExaminationStmt->bind_param(
+            'isss',
+            $studentDatabaseId,
+            $search,
+            $searchTerm,
+            $searchTerm
+        );
+        $medicalExaminationStmt->execute();
+        $medicalExaminationResult = $medicalExaminationStmt->get_result();
+        while ($record = $medicalExaminationResult->fetch_assoc()) {
+            $medicalExaminationRecords[] = $record;
+        }
+        $medicalExaminationStmt->close();
+    } else {
+        error_log('Unable to prepare student medical examination query: ' . $conn->error);
+        $errorMessage = 'Unable to retrieve medical examination records.';
+    }
 } else {
     $errorMessage =
         'Your student account is not linked to a student health profile. '
         . 'Please contact the clinic staff or administrator.';
 }
 
-$totalRecords = count($records);
+$totalRecords = count($records) + count($medicalExaminationRecords);
 ?>
 
 <!DOCTYPE html>
@@ -114,8 +161,12 @@ $totalRecords = count($records);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Health Records | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
     <link rel="stylesheet" href="../../css/Student/student-health-records.css">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
 </head>
 
 <body class="student-dashboard-body">
@@ -129,7 +180,7 @@ $totalRecords = count($records);
 
                 <div class="student-brand-text">
                     <strong>SHRCMS</strong>
-                    <span>Student Health Record &amp; Clinic Management System</span>
+                    <span>Student Health Record</span>
                 </div>
             </div>
 
@@ -164,6 +215,7 @@ $totalRecords = count($records);
             </nav>
 
             <div class="student-sidebar-bottom">
+                <?php require __DIR__ . '/sidebar-profile.php'; ?>
                 <a href="../logout.php"
                     class="student-nav-link student-logout"
                     onclick="return confirm('Are you sure you want to log out?');">
@@ -178,18 +230,14 @@ $totalRecords = count($records);
 
             <header class="student-header">
                 <div class="student-header-title">
+                    <nav class="portal-page-breadcrumb" aria-label="Breadcrumb">
+                        <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Health Records</span>
+                    </nav>
                     <h1>My Health Records</h1>
                     <p>View your recorded physical examinations and health information.</p>
                 </div>
 
-                <div class="student-profile">
-                    <div class="student-avatar"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></div>
-
-                    <div class="student-profile-info">
-                        <strong><?= e($username) ?></strong>
-                        <span>Student</span>
-                    </div>
-                </div>
+                <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
             </header>
 
             <section class="student-content">
@@ -242,7 +290,7 @@ $totalRecords = count($records);
                             <input
                                 type="search"
                                 name="search"
-                                placeholder="Search date, findings, remarks..."
+                                placeholder="Search date, findings, remarks, or academic year..."
                                 value="<?= e($search) ?>"
                                 aria-label="Search health records">
 
@@ -339,6 +387,66 @@ $totalRecords = count($records);
                             </article>
 
                         <?php endforeach; ?>
+
+                        <div class="student-section-heading">
+                            <div>
+                                <h2>Medical Examinations</h2>
+                                <p>Only the examination date and recorded measurements are shown here.</p>
+                            </div>
+                        </div>
+
+                        <?php if ($medicalExaminationRecords): ?>
+                            <?php foreach ($medicalExaminationRecords as $record): ?>
+                                <article class="health-record-card">
+                                    <div class="health-record-card-header">
+                                        <h3>Medical Examination #<?= (int)$record['id'] ?></h3>
+                                        <span>
+                                            <?= !empty($record['examination_date'])
+                                                ? e(date('F d, Y', strtotime($record['examination_date'])))
+                                                : 'Date not recorded' ?>
+                                            <?php if (!empty($record['academic_year'])): ?>
+                                                - Academic Year <?= e($record['academic_year']) ?>
+                                            <?php endif; ?>
+                                        </span>
+                                    </div>
+
+                                    <div class="health-measurements">
+                                        <div class="health-measurement">
+                                            <span>Height</span>
+                                            <strong>
+                                                <?= $record['height_cm'] !== null && $record['height_cm'] !== ''
+                                                    ? e($record['height_cm']) . ' cm'
+                                                    : 'Not recorded' ?>
+                                            </strong>
+                                        </div>
+                                        <div class="health-measurement">
+                                            <span>Weight</span>
+                                            <strong>
+                                                <?= $record['weight_kg'] !== null && $record['weight_kg'] !== ''
+                                                    ? e($record['weight_kg']) . ' kg'
+                                                    : 'Not recorded' ?>
+                                            </strong>
+                                        </div>
+                                        <div class="health-measurement">
+                                            <span>Temperature</span>
+                                            <strong>
+                                                <?= $record['temperature'] !== null && $record['temperature'] !== ''
+                                                    ? e($record['temperature']) . ' °C'
+                                                    : 'Not recorded' ?>
+                                            </strong>
+                                        </div>
+                                        <div class="health-measurement">
+                                            <span>Blood Pressure</span>
+                                            <strong><?= e($record['blood_pressure'] ?: 'Not recorded') ?></strong>
+                                        </div>
+                                    </div>
+                                </article>
+                            <?php endforeach; ?>
+                        <?php else: ?>
+                            <div class="health-record-empty">
+                                <p>No medical examination records are available for this account and search.</p>
+                            </div>
+                        <?php endif; ?>
 
                     <?php else: ?>
 

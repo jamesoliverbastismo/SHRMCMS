@@ -3,14 +3,29 @@
 
 <head>
     <meta charset="UTF-8">
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Contact SHRCMS - Student Health Record & Clinic Management System. Get in touch with your campus clinic for health concerns and system support.">
+    <meta property="og:title" content="Contact - SHRCMS">
+    <meta property="og:description" content="Get in touch with your campus clinic through SHRCMS for health concerns and system support.">
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://shrcms.example.com/html/contact.html">
+    <meta property="og:image" content="../image/logo2.png">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="../image/logo2.png">
     <meta name="theme-color" content="#f3fffb">
     <title>Contact - SHRCMS</title>
-    <link rel="stylesheet" href="../css/Shared/style.css?v=20261114">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css">
+    <link rel="stylesheet" href="../css/Shared/style.css?v=20261130-footer-icons">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/Shared/public-site-refresh.css?v=20261130-contact-hero-refresh">
 </head>
 
-<body>
-    <header class="navbar">
+<body class="public-site-page contact-site-page">
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <header class="navbar public-site-header">
         <a class="logo-area" href="index.html" aria-label="SHRCMS home">
             <img src="../image/logo2.png" alt="SHRCMS Logo" class="logo-icon">
 
@@ -20,90 +35,172 @@
         </a>
 
         <nav aria-label="Main navigation">
-            <a href="index.html">Home</a>
-            <a href="about.html">About</a>
-            <a href="features.html">Features</a>
-            <a href="contact.html" class="active" aria-current="page">Contact</a>
+            <a href="index.html"><img src="../image/nav-home.svg" alt="" aria-hidden="true">Home</a>
+            <a href="about.html"><img src="../image/nav-about.svg" alt="" aria-hidden="true">About</a>
+            <a href="features.html"><img src="../image/nav-features.svg" alt="" aria-hidden="true">Features</a>
+            <a href="contact.html" class="active" aria-current="page"><img src="../image/nav-contact.svg" alt="" aria-hidden="true">Contact Us</a>
         </nav>
 
         <div class="nav-buttons">
-            <a href="../php/login.php" class="login-btn">Login</a>
-            <a href="features.html" class="start-btn">Get Started</a>
+            <a href="../php/login.php" class="login-btn"><img src="../image/nav-login.svg" alt="" aria-hidden="true">Login</a>
         </div>
     </header>
 
-    <main class="contact-page">
-        <section class="contact-layout" aria-label="Contact information and campus clinic">
-            <div class="contact-details">
-                <p class="contact-label">GET IN TOUCH</p>
-                <h2>How can we help?</h2>
-                <p class="contact-intro">For health concerns or help using the system, contact your school’s clinic
-                    through its official channels.</p>
+    <main class="contact-page" id="main-content">
+        <section class="contact-page-heading" aria-labelledby="contact-title">
+            <p class="contact-label">GET IN TOUCH</p>
+            <h1 id="contact-title">Contact <span>Us</span></h1>
+            <p>We’re here to help. Reach out for inquiries, support, or assistance regarding SHRCMS.</p>
+        </section>
 
-                <article class="contact-info-card">
-                    <span class="contact-info-icon">
-    <img src="../image/location (2).png" alt="">
-</span>
-                    <div>
-                        <h3>Visit the clinic</h3>
-                        <p>Contact or visit the campus clinic for in-person assistance.</p>
-                    </div>
-                </article>
+        <section class="contact-layout" aria-label="Contact information, message form, and campus clinic">
+            <section class="contact-panel contact-details" aria-labelledby="contact-information-title">
+                <h2 class="contact-panel-heading" id="contact-information-title">
+                    <i class="fa-solid fa-address-card" aria-hidden="true"></i>
+                    Our Contact Information
+                </h2>
+                <div class="contact-panel-content">
+                    <article class="contact-info-card">
+                        <span class="contact-info-icon">
+                            <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h3>Our Location</h3>
+                            <p>Contact the campus clinic for location guidance.</p>
+                        </div>
+                    </article>
 
-                <article class="contact-info-card">
-                    <span class="contact-info-icon">
-    <img src="../image/clock.png" alt="">
-</span>
-                    <div>
-                        <h3>Clinic hours</h3>
-                        <p>Check with your school for current clinic hours and availability.</p>
-                    </div>
-                </article>
+                    <article class="contact-info-card">
+                        <span class="contact-info-icon">
+                            <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h3>Email Address</h3>
+                            <p><a href="mailto:info@shrcmshealth.ph">info@shrcmshealth.ph</a></p>
+                        </div>
+                    </article>
 
-                <article class="contact-info-card">
-                    <span class="contact-info-icon">
-    <img src="../image/email.png" alt="">
-</span>
-                    <div>
-                        <h3>Need urgent help?</h3>
-                        <p>For emergencies, contact local emergency services or go to the nearest emergency department.
-                        </p>
-                    </div>
-                </article>
-                <nav class="contact-social-links" aria-label="Social media and email links">
-                    <a href="https://www.facebook.com/rayj.aledo.1" target="_blank" rel="noopener noreferrer"
-                        aria-label="Facebook">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13.4 21v-8h2.7l.4-3.1h-3.1v-2c0-.9.3-1.5 1.6-1.5h1.7V3.6c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.5-4.1 4.2v2.3H7.5V13h2.7v8h3.2Z"/></svg>
-                    </a>
-                    <a href="https://www.instagram.com/ray_xxyz09/" target="_blank" rel="noopener noreferrer"
-                        aria-label="Instagram">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle class="social-icon-dot" cx="17.7" cy="6.7" r="1"/></svg>
-                    </a>
-                    <a href="mailto:rayjaledo60@gmail.com" aria-label="Email">
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
-                    </a>
-                </nav>
-            </div>
+                    <article class="contact-info-card">
+                        <span class="contact-info-icon">
+                            <i class="fa-solid fa-clock" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h3>Office Hours</h3>
+                            <p>Contact the clinic for its current hours and availability.</p>
+                        </div>
+                    </article>
 
-            <article class="clinic-card">
+                    <article class="contact-info-card">
+                        <span class="contact-info-icon">
+                            <i class="fa-solid fa-headset" aria-hidden="true"></i>
+                        </span>
+                        <div>
+                            <h3>Clinic Support</h3>
+                            <p>Reach out through the clinic’s available contact channels.</p>
+                        </div>
+                    </article>
+
+                    <nav class="contact-social-links" aria-label="Social media links">
+                        <a href="https://www.facebook.com/SHRCMSClinicPH" target="_blank" rel="noopener noreferrer"
+                            aria-label="Facebook">
+                            <img src="../image/facebook-icon.svg" alt="" aria-hidden="true">
+                        </a>
+                        <a href="https://www.instagram.com/shrcmshealth.ph/" target="_blank" rel="noopener noreferrer"
+                            aria-label="Instagram">
+                            <img src="../image/instagram-icon.svg" alt="" aria-hidden="true">
+                        </a>
+                        <a href="mailto:info@shrcmshealth.ph" aria-label="Email SHRCMS">
+                            <img src="../image/footer-email-icon.svg" alt="" aria-hidden="true">
+                        </a>
+                    </nav>
+                </div>
+            </section>
+
+            <section class="contact-panel contact-message-panel" aria-labelledby="contact-message-title">
+                <h2 class="contact-panel-heading" id="contact-message-title">
+                    <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                    Send Us a Message
+                </h2>
+                <div class="contact-panel-content">
+                    <form class="public-contact-form" action="mailto:info@shrcmshealth.ph" method="post"
+                        enctype="text/plain" data-public-contact-form>
+                        <div class="contact-form-fields-row">
+                            <div class="contact-form-field">
+                                <label for="public-contact-name">Full Name</label>
+                                <span class="contact-control">
+                                    <i class="fa-solid fa-user" aria-hidden="true"></i>
+                                    <input id="public-contact-name" name="name" type="text" autocomplete="name"
+                                        placeholder="Full Name" required>
+                                </span>
+                            </div>
+                            <div class="contact-form-field">
+                                <label for="public-contact-email">Email Address</label>
+                                <span class="contact-control">
+                                    <i class="fa-solid fa-envelope" aria-hidden="true"></i>
+                                    <input id="public-contact-email" name="email" type="email" autocomplete="email"
+                                        placeholder="Email Address" required>
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="contact-form-field">
+                            <label for="public-contact-subject">Subject</label>
+                            <span class="contact-control">
+                                <i class="fa-solid fa-tag" aria-hidden="true"></i>
+                                <select id="public-contact-subject" name="subject" required>
+                                    <option value="" selected disabled>Select Subject</option>
+                                    <option value="General Inquiry">General Inquiry</option>
+                                    <option value="Clinic Services">Clinic Services</option>
+                                    <option value="System Support">System Support</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </span>
+                        </div>
+
+                        <div class="contact-form-field">
+                            <label for="public-contact-message">Message</label>
+                            <span class="contact-control contact-control-message">
+                                <i class="fa-solid fa-message" aria-hidden="true"></i>
+                                <textarea id="public-contact-message" name="message" rows="5"
+                                    placeholder="Your Message..." required></textarea>
+                            </span>
+                        </div>
+
+                        <p class="contact-form-note">Submitting opens your email app so you can send your message.</p>
+                        <p class="contact-form-status" role="status" aria-live="polite"></p>
+                        <button class="contact-submit-button" type="submit">
+                            <i class="fa-solid fa-paper-plane" aria-hidden="true"></i>
+                            Send Message
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <article class="contact-panel clinic-card" aria-labelledby="clinic-location-title">
+                <h2 class="contact-panel-heading" id="clinic-location-title">
+                    <i class="fa-solid fa-location-dot" aria-hidden="true"></i>
+                    Find Us Here
+                </h2>
                 <div class="clinic-card-photo">
-    <img src="../image/campus-clinic.jpg"
-         alt="Campus clinic">
-</div>
+                    <iframe
+                        src="https://maps.google.com/maps?q=St.%20Cecilia%27s%20College-Cebu%2C%20Inc.%2C%20Ward%202%2C%20Minglanilla%2C%20Cebu%2C%20Philippines&amp;output=embed"
+                        title="Map showing St. Cecilia's College-Cebu, Inc. in Ward 2, Minglanilla, Cebu"
+                        loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen>
+                    </iframe>
+                </div>
                 <div class="clinic-card-content">
-                    <h2>Campus Clinic</h2>
-                    <p class="clinic-card-location">Visit your school’s campus clinic for in-person assistance.</p>
-                    <h3>CLINIC OPERATING HOURS</h3>
-                    <p>Check with your school for current clinic hours and availability.</p>
-                    <a class="clinic-directions"
-                        href="https://www.google.com/maps/dir/?api=1&amp;destination=Campus+Clinic"
-                        target="_blank" rel="noopener noreferrer">
-                        Get Directions
+                    <h3>St. Cecilia's College-Cebu, Inc.</h3>
+                    <p class="clinic-card-location">Ward 2, Minglanilla, Cebu, Philippines.</p>
+                    <h4>SCHOOL LOCATION</h4>
+                    <p>View the school location on Google Maps.</p>
+                    <a class="clinic-directions" href="https://www.google.com/maps/search/?api=1&amp;query=St.%20Cecilia%27s%20College-Cebu%2C%20Inc.%2C%20Ward%202%2C%20Minglanilla%2C%20Cebu%2C%20Philippines"
+                        target="_blank" rel="noopener noreferrer"
+                        aria-label="See directions to St. Cecilia's College-Cebu, Inc. on Google Maps">
+                        See Directions
                     </a>
                 </div>
             </article>
         </section>
-
     </main>
 
     <footer class="site-footer" id="footer">
@@ -149,7 +246,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/footer-email-icon.svg" alt="">
+                        <i class="fa-solid fa-envelope" aria-hidden="true"></i>
                     </span>
                     <a href="mailto:info@shrcmshealth.ph">
                         info@shrcmshealth.ph
@@ -158,7 +255,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/facebook-icon.svg" alt="">
+                        <i class="fa-brands fa-facebook-f" aria-hidden="true"></i>
                     </span>
                     <a href="https://www.facebook.com/SHRCMSClinicPH" target="_blank" rel="noopener noreferrer">
                         SHRCMSClinicPH
@@ -167,7 +264,7 @@
 
                 <p>
                     <span class="footer-contact-icon">
-                        <img src="../image/instagram-icon.svg" alt="">
+                        <i class="fa-brands fa-instagram" aria-hidden="true"></i>
                     </span>
                     <a href="https://www.instagram.com/shrcmshealth.ph/" target="_blank" rel="noopener noreferrer">
                         shrcmshealth.ph
@@ -187,7 +284,7 @@
             aria-labelledby="click-to-call-title" aria-hidden="true" hidden>
             <header class="click-to-call-header">
                 <span class="click-to-call-header-icon" aria-hidden="true">
-                    <svg viewBox="0 0 24 24"><path d="M5 4.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-5.5 3v-15A2.5 2.5 0 0 1 5 4.5Z"/></svg>
+                    <i class="fa-solid fa-comments"></i>
                 </span>
                 <h2 id="click-to-call-title">SHRCMS Click2Message</h2>
                 <button class="click-to-call-close" type="button" aria-label="Close call form">×</button>
@@ -222,12 +319,13 @@
         </section>
         <button class="click-to-call-toggle" type="button" aria-label="Open Click2Message form"
             aria-expanded="false" aria-controls="click-to-call-panel">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h14a2.5 2.5 0 0 1 2.5 2.5v9a2.5 2.5 0 0 1-2.5 2.5H9l-5.5 3v-15A2.5 2.5 0 0 1 5 4.5Z"/></svg>
+            <i class="fa-solid fa-comments" aria-hidden="true"></i>
         </button>
     </div>
 
     <script src="../js/back-to-top.js" defer></script>
     <script src="../js/click-to-call.js" defer></script>
+    <script src="../js/public-contact-form.js" defer></script>
 
 </body>
 

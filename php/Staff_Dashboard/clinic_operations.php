@@ -4,19 +4,20 @@ ini_set('display_startup_errors', 1);
 error_reporting(E_ALL);
 
 session_start();
+require_once __DIR__ . '/staff_profile_photo.php';
 if (!empty($_SESSION['must_change_password'])) {
     header('Location: ../change_initial_password.php');
     exit();
 }
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
-rbacRequireRole(['Staff', 'Administrator'], '../login.php');
+rbacRequireRole(['Staff'], '../login.php');
 
 if (
     !isset($_SESSION['admin_logged_in']) ||
     $_SESSION['admin_logged_in'] !== true ||
     !isset($_SESSION['user_role']) ||
-    !in_array($_SESSION['user_role'], ['Staff', 'Administrator'], true)
+    $_SESSION['user_role'] !== 'Staff'
 ) {
     header('Location: ../login.php');
     exit();
@@ -42,6 +43,7 @@ if (empty($_SESSION['ops_csrf'])) {
 $csrf = $_SESSION['ops_csrf'];
 $staffId = (int)($_SESSION['staff_id'] ?? $_SESSION['user_id'] ?? 0);
 $staffName = $_SESSION['admin_username'] ?? 'Clinic Staff';
+$profilePhotoUrl = staffProfilePhotoUrl();
 
 $message = trim((string)($_GET['message'] ?? ''));
 $messageType = ($_GET['type'] ?? '') === 'error' ? 'error' : 'success';
@@ -91,6 +93,7 @@ function ensureReferralTrackingSchema(mysqli $conn): void
 
 ensureReferralTrackingSchema($conn);
 
+$historyTransactionStarted = false;
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($csrf, (string)($_POST['csrf_token'] ?? ''))) {
         redirectOps('Invalid session token. Refresh and try again.', 'error');
@@ -110,6 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectOps('Student ID and pass time are required.', 'error', 'passes');
             }
 
+            rbacEnsureClinicalHistoryTable($conn);
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
             $stmt = $conn->prepare(
                 "INSERT INTO clinic_passes
                  (student_id_no, pass_date, pass_status, authorization_status, return_status, issued_by_staff_id)
@@ -118,7 +124,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param('ssssi', $studentNo, $passDate, $passStatus, $authStatus, $staffId);
             $stmt->execute();
             $stmt->close();
-            rbacLog($conn, 'create', 'Clinic Operations', 'Clinic Pass', (string)$conn->insert_id, 'Clinic pass issued');
+            $passId = (int)$conn->insert_id;
+            $afterData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_passes', $passId);
+            if (!$afterData || !rbacLogClinicalHistory(
+                $conn,
+                'Clinic Pass',
+                (string)$passId,
+                'create',
+                null,
+                $afterData
+            )) {
+                throw new RuntimeException('Unable to record clinic-pass history.');
+            }
+            $conn->commit();
+            $historyTransactionStarted = false;
+            rbacLog($conn, 'create', 'Clinic Operations', 'Clinic Pass', (string)$passId, 'Clinic pass issued');
 
             redirectOps('Clinic pass issued for attendance and return-to-class tracking.', 'success', 'passes');
         }
@@ -126,6 +146,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action === 'mark_returned') {
             $passId = filter_var($_POST['pass_id'] ?? null, FILTER_VALIDATE_INT);
             if ($passId && $passId > 0) {
+                rbacEnsureClinicalHistoryTable($conn);
+                $conn->begin_transaction();
+                $historyTransactionStarted = true;
+                $beforeData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_passes', (int)$passId);
+                if (!$beforeData) {
+                    $conn->rollback();
+                    $historyTransactionStarted = false;
+                    redirectOps('Clinic pass not found.', 'error', 'passes');
+                }
                 $stmt = $conn->prepare(
                     "UPDATE clinic_passes
                      SET return_status = 'Returned', pass_status = 'Completed', returned_at = NOW()
@@ -133,8 +162,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
                 $stmt->bind_param('i', $passId);
                 $stmt->execute();
+                $updated = $stmt->affected_rows === 1;
                 $stmt->close();
+                $afterData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_passes', (int)$passId);
+                if (!$updated || !$afterData || !rbacLogClinicalHistory(
+                    $conn,
+                    'Clinic Pass',
+                    (string)$passId,
+                    'update',
+                    $beforeData,
+                    $afterData
+                )) {
+                    throw new RuntimeException('Unable to record clinic-pass history.');
+                }
+                $conn->commit();
+                $historyTransactionStarted = false;
                 rbacLog($conn, 'update', 'Clinic Operations', 'Clinic Pass', (string)$passId, 'Return-to-class status recorded');
+            } else {
+                redirectOps('Invalid clinic pass.', 'error', 'passes');
             }
             redirectOps('Return-to-class time recorded.', 'success', 'passes');
         }
@@ -156,6 +201,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             $status = $reqFollowUp ? 'Pending Follow-Up' : 'No Further Action Needed';
+            rbacEnsureClinicalHistoryTable($conn);
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
             $stmt = $conn->prepare(
                 "INSERT INTO clinic_referrals
                  (student_id_no, referral_date, reason, destination, follow_up_status, action_required, recorded_by_staff_id, follow_up_due_date)
@@ -165,7 +213,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param('sssssiss', $studentNo, $refDate, $reason, $destination, $status, $reqFollowUp, $staffId, $dueDateValue);
             $stmt->execute();
             $stmt->close();
-            rbacLog($conn, 'create', 'Clinic Operations', 'Referral', (string)$conn->insert_id, 'Referral record created');
+            $refId = (int)$conn->insert_id;
+            $afterData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_referrals', $refId);
+            if (!$afterData || !rbacLogClinicalHistory(
+                $conn,
+                'Referral',
+                (string)$refId,
+                'create',
+                null,
+                $afterData
+            )) {
+                throw new RuntimeException('Unable to record referral history.');
+            }
+            $conn->commit();
+            $historyTransactionStarted = false;
+            rbacLog($conn, 'create', 'Clinic Operations', 'Referral', (string)$refId, 'Referral record created');
 
             redirectOps('Referral record saved.', 'success', 'referrals');
         }
@@ -179,6 +241,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $closed = in_array($status, ['Closed', 'No Further Action Needed'], true);
 
             if ($refId && $refId > 0) {
+                rbacEnsureClinicalHistoryTable($conn);
+                $conn->begin_transaction();
+                $historyTransactionStarted = true;
+                $beforeData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_referrals', (int)$refId);
+                if (!$beforeData) {
+                    $conn->rollback();
+                    $historyTransactionStarted = false;
+                    redirectOps('Referral record not found.', 'error', 'referrals');
+                }
                 $stmt = $conn->prepare(
                     "UPDATE clinic_referrals
                      SET follow_up_status = ?, action_required = ?, follow_up_remarks = ?,
@@ -200,7 +271,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $history->bind_param('issss', $refId, $status, $remarks, $outcome, $followedUpBy);
                 $history->execute();
                 $history->close();
+                $afterData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_referrals', (int)$refId);
+                if (!$afterData || !rbacLogClinicalHistory(
+                    $conn,
+                    'Referral',
+                    (string)$refId,
+                    'update',
+                    $beforeData,
+                    $afterData
+                )) {
+                    throw new RuntimeException('Unable to record referral history.');
+                }
+                $conn->commit();
+                $historyTransactionStarted = false;
                 rbacLog($conn, 'update', 'Clinic Operations', 'Referral', (string)$refId, 'Referral follow-up status updated');
+            } else {
+                redirectOps('Invalid referral record.', 'error', 'referrals');
             }
             redirectOps('Referral follow-up status updated.', 'success', 'referrals');
         }
@@ -219,6 +305,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 redirectOps('All incident and first-aid fields are required.', 'error', 'incidents');
             }
 
+            rbacEnsureClinicalHistoryTable($conn);
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
             $stmt = $conn->prepare(
                 "INSERT INTO incident_records
                  (student_id_no, incident_datetime, location, circumstances, first_aid_action, referral_needed, follow_up_status, recorded_by_staff_id)
@@ -227,7 +316,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->bind_param('sssssisi', $studentNo, $incDate, $location, $circumstances, $firstAid, $refNeeded, $status, $staffId);
             $stmt->execute();
             $stmt->close();
-            rbacLog($conn, 'create', 'Clinic Operations', 'Incident', (string)$conn->insert_id, 'Incident and first-aid record created');
+            $incidentId = (int)$conn->insert_id;
+            $afterData = rbacFetchClinicalRecordSnapshot($conn, 'incident_records', $incidentId);
+            if (!$afterData || !rbacLogClinicalHistory(
+                $conn,
+                'Incident',
+                (string)$incidentId,
+                'create',
+                null,
+                $afterData
+            )) {
+                throw new RuntimeException('Unable to record incident history.');
+            }
+            $conn->commit();
+            $historyTransactionStarted = false;
+            rbacLog($conn, 'create', 'Clinic Operations', 'Incident', (string)$incidentId, 'Incident and first-aid record created');
 
             redirectOps('Incident and first-aid record saved.', 'success', 'incidents');
         }
@@ -238,17 +341,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $outcome = trim((string)($_POST['outcome_notes'] ?? ''));
 
             if ($incId && $incId > 0) {
+                rbacEnsureClinicalHistoryTable($conn);
+                $conn->begin_transaction();
+                $historyTransactionStarted = true;
+                $beforeData = rbacFetchClinicalRecordSnapshot($conn, 'incident_records', (int)$incId);
+                if (!$beforeData) {
+                    $conn->rollback();
+                    $historyTransactionStarted = false;
+                    redirectOps('Incident record not found.', 'error', 'incidents');
+                }
                 $stmt = $conn->prepare(
                     "UPDATE incident_records SET follow_up_status = ?, outcome_notes = ? WHERE id = ?"
                 );
                 $stmt->bind_param('ssi', $status, $outcome, $incId);
                 $stmt->execute();
                 $stmt->close();
+                $afterData = rbacFetchClinicalRecordSnapshot($conn, 'incident_records', (int)$incId);
+                if (!$afterData || !rbacLogClinicalHistory(
+                    $conn,
+                    'Incident',
+                    (string)$incId,
+                    'update',
+                    $beforeData,
+                    $afterData
+                )) {
+                    throw new RuntimeException('Unable to record incident history.');
+                }
+                $conn->commit();
+                $historyTransactionStarted = false;
                 rbacLog($conn, 'update', 'Clinic Operations', 'Incident', (string)$incId, 'Incident follow-up outcome updated');
+            } else {
+                redirectOps('Invalid incident record.', 'error', 'incidents');
             }
             redirectOps('Incident follow-up outcome updated.', 'success', 'incidents');
         }
     } catch (Throwable $ex) {
+        if ($historyTransactionStarted) {
+            $conn->rollback();
+        }
         error_log('Clinic operations error: ' . $ex->getMessage());
         $errorView = in_array($action, ['add_referral', 'update_referral'], true)
             ? 'referrals'
@@ -376,49 +506,58 @@ try {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= $view === 'passes' ? 'Clinic Passes' : ($view === 'referrals' ? 'Clinic Referrals' : 'Clinic Incidents') ?> - SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261115-staff-admin-alignment">
-    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
+    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261201-clinic-pass-panels">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/staff-dashboard.js?v=20261201-staff-header-controls" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 <body class="staff-dashboard-body">
     <aside class="staff-sidebar">
         <a href="staff_dashboard.php" class="staff-brand">
             <img src="../../image/logo2.png" alt="SHRCMS Logo">
-            <div><h2>SHRCMS</h2><p>Clinic Management</p></div>
+            <div><h2>SHRCMS</h2><p>Student Health Record</p></div>
         </a>
-        <p class="sidebar-label">MAIN MENU</p>
+        <p class="sidebar-label">STAFF MENU</p>
         <nav class="staff-nav">
             <a href="staff_dashboard.php"><span><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"></span> Dashboard</a>
             <a href="clinic_consultation.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Clinic Consultation</a>
-            <a href="clinic_operations.php?view=passes" class="<?= $view === 'passes' ? 'active' : '' ?>"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Clinic Passes</a>
-            <a href="clinic_operations.php?view=referrals" class="<?= $view === 'referrals' ? 'active' : '' ?>"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Referrals</a>
-            <a href="clinic_operations.php?view=incidents" class="<?= $view === 'incidents' ? 'active' : '' ?>"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Incidents</a>
+            <a href="student_profiles.php"><span><img class="ui-icon" src="../../image/icon-student.svg" alt="" aria-hidden="true"></span> Student Profiles</a>
+            <a href="clinic_operations.php?view=passes" class="active"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Clinic Passes</a>
             <a href="health_documentation.php"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Health Documentation</a>
             <a href="medical_examinations.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medical Examinations</a>
             <a href="scan_medical_certificate.php"><span><img class="ui-icon" src="../../image/icon-certificate.svg" alt="" aria-hidden="true"></span> Verify Certificate</a>
             <a href="medicine_inventory.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medicine Inventory</a>
             <p class="sidebar-label">REPORTS</p>
             <a href="clinic_reports.php"><span><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"></span> Clinic Reports</a>
-            <a href="../logout.php" class="logout-link"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
+            <?php if (($_SESSION['user_role'] ?? '') === 'Staff'): ?>
+                <a href="staff_profile.php"><span><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span> My Profile</a>
+            <?php endif; ?>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
         </nav>
     </aside>
 
     <main class="staff-main">
         <header class="staff-header">
             <div>
-                <p class="page-eyebrow">CLINIC OPERATIONS</p>
+                <p class="staff-page-breadcrumb">
+                    <span>Pages</span>
+                    <span aria-hidden="true">/</span>
+                    <span aria-current="page"><?= $view === 'passes' ? 'Clinic Passes' : ($view === 'referrals' ? 'Clinic Referrals' : 'Incident &amp; First-Aid') ?></span>
+                </p>
                 <h1><?= $view === 'passes' ? 'Clinic Passes' : ($view === 'referrals' ? 'Clinic Referrals' : 'Incident &amp; First-Aid') ?></h1>
-                <p class="header-subtitle"><?= $view === 'passes' ? 'Issue clinic passes and track return-to-class status.' : ($view === 'referrals' ? 'Manage external referrals and follow-up actions.' : 'Document campus incidents and first-aid care.') ?></p>
                 <nav class="clinic-operation-header-actions" aria-label="Clinic operation sections">
                     <a href="clinic_operations.php?view=passes" class="<?= $view === 'passes' ? 'active' : '' ?>">Clinic Passes</a>
                     <a href="clinic_operations.php?view=referrals" class="<?= $view === 'referrals' ? 'active' : '' ?>">Referrals</a>
                     <a href="clinic_operations.php?view=incidents" class="<?= $view === 'incidents' ? 'active' : '' ?>">Incidents</a>
                 </nav>
             </div>
-            <div class="staff-user">
-                <img src="../../image/logo2.png" alt="Staff profile">
-                <div><strong><?= e($staffName) ?></strong><span>Clinic Staff</span></div>
-            </div>
+            <?php require __DIR__ . '/staff-header-controls.php'; ?>
         </header>
 
         <?php if ($message !== ''): ?>
@@ -430,42 +569,56 @@ try {
 
         <?php if ($view === 'passes'): ?>
         <!-- CLINIC PASSES -->
-        <section class="consultation-panel">
-            <h2>Clinic Pass &amp; Return-to-Class</h2>
-            <form method="POST" action="clinic_operations.php" class="consultation-form">
-                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-                <input type="hidden" name="action" value="issue_pass">
-                <div class="consultation-form-grid">
-                    <div class="consultation-field">
-                        <label>Student ID No. *</label>
-                        <input type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
-                    </div>
-                    <div class="consultation-field">
-                        <label>Pass Date/Time *</label>
-                        <input type="datetime-local" name="pass_date" required value="<?= e(date('Y-m-d\TH:i')) ?>">
-                    </div>
-                    <div class="consultation-field">
-                        <label>Pass Status</label>
-                        <select name="pass_status">
-                            <option value="Issued">Issued</option>
-                            <option value="Sent Home">Sent Home</option>
-                            <option value="Referred">Referred</option>
-                        </select>
-                    </div>
-                    <div class="consultation-field">
-                        <label>Authorization Status</label>
-                        <select name="authorization_status">
-                            <option value="Authorized">Authorized</option>
-                            <option value="Pending">Pending</option>
-                        </select>
-                    </div>
+        <section class="consultation-panel clinic-pass-entry-panel">
+            <div class="clinic-pass-entry-heading">
+                <div>
+                    <h2>Clinic Pass &amp; Return-to-Class</h2>
+                    <p>Issue clinic passes and record when a student returns to class. This does not make a medical-clearance decision.</p>
                 </div>
-                <div class="consultation-form-footer">
-                    <button type="submit" class="consultation-submit">Issue Clinic Pass</button>
-                </div>
-            </form>
+                <details class="clinic-pass-add-details" <?= $messageType === 'error' ? 'open' : '' ?>>
+                    <summary>Add Clinic Pass</summary>
+                    <form method="POST" action="clinic_operations.php" class="consultation-form clinic-pass-form">
+                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                        <input type="hidden" name="action" value="issue_pass">
+                        <div class="consultation-form-grid">
+                            <div class="consultation-field">
+                                <label for="clinic_pass_student_id">Student ID No. *</label>
+                                <input id="clinic_pass_student_id" type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
+                            </div>
+                            <div class="consultation-field">
+                                <label for="clinic_pass_date">Pass Date/Time *</label>
+                                <input id="clinic_pass_date" type="datetime-local" name="pass_date" required value="<?= e(date('Y-m-d\TH:i')) ?>">
+                            </div>
+                            <div class="consultation-field">
+                                <label for="clinic_pass_status">Pass Status</label>
+                                <select id="clinic_pass_status" name="pass_status">
+                                    <option value="Issued">Issued</option>
+                                    <option value="Sent Home">Sent Home</option>
+                                    <option value="Referred">Referred</option>
+                                </select>
+                            </div>
+                            <div class="consultation-field">
+                                <label for="clinic_pass_authorization">Authorization Status</label>
+                                <select id="clinic_pass_authorization" name="authorization_status">
+                                    <option value="Authorized">Authorized</option>
+                                    <option value="Pending">Pending</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="consultation-form-footer">
+                            <button type="submit" class="consultation-submit">Issue Clinic Pass</button>
+                        </div>
+                    </form>
+                </details>
+            </div>
+        </section>
 
-            <form method="GET" action="clinic_operations.php" class="consultation-search-form clinic-operations-search">
+        <section class="consultation-panel clinic-pass-search-panel">
+            <div class="clinic-pass-section-heading">
+                <h2>Search Clinic Passes</h2>
+                <p>Filter passes by student, ID, course/year, or pass status.</p>
+            </div>
+            <form method="GET" action="clinic_operations.php" class="consultation-search-form clinic-operations-search<?= $search !== '' ? ' has-search-clear' : '' ?>">
                 <input type="hidden" name="view" value="passes">
                 <div class="search-input-wrap">
                     <span><img class="ui-icon" src="../../image/icon-search.svg" alt="" aria-hidden="true"></span>
@@ -474,8 +627,14 @@ try {
                 <button type="submit" class="consultation-search-button">Search passes</button>
                 <?php if ($search !== ''): ?><a class="consultation-reset-link" href="clinic_operations.php?view=passes">Clear</a><?php endif; ?>
             </form>
+        </section>
 
-            <div class="consultation-table-wrap" style="margin-top:16px;">
+        <section class="consultation-panel clinic-pass-data-panel">
+            <div class="clinic-pass-section-heading">
+                <h2>Clinic Pass Records</h2>
+                <p><?= number_format(count($passes)) ?> record<?= count($passes) === 1 ? '' : 's' ?> shown</p>
+            </div>
+            <div class="consultation-table-wrap clinic-pass-table-wrap">
                 <table class="consultation-table">
                     <thead>
                         <tr><th>Student</th><th>Pass Time</th><th>Status</th><th>Auth</th><th>Return-to-Class</th><th>Action</th></tr>
@@ -489,12 +648,13 @@ try {
                                 <td><?= e($p['authorization_status']) ?></td>
                                 <td><?= e($p['return_status']) ?><?= !empty($p['returned_at']) ? '<br><small>' . e(date('M j, Y g:i A', strtotime($p['returned_at']))) . '</small>' : '' ?></td>
                                 <td>
+                                    <a href="clinic_record_history.php?type=Clinic%20Pass&amp;id=<?= (int)$p['id'] ?>">View History</a>
                                     <?php if ($p['return_status'] === 'Pending'): ?>
-                                        <form method="POST" action="clinic_operations.php">
+                                        <form method="POST" action="clinic_operations.php" class="clinic-pass-return-form">
                                             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                                             <input type="hidden" name="action" value="mark_returned">
                                             <input type="hidden" name="pass_id" value="<?= (int)$p['id'] ?>">
-                                            <button type="submit" class="consultation-search-button">Mark Returned</button>
+                                            <button type="submit" class="consultation-search-button">Confirm Return to Class</button>
                                         </form>
                                     <?php else: ?>
                                         <span>Done</span>
@@ -519,7 +679,7 @@ try {
                 <article><span>Overdue</span><strong><?= number_format($referralStats['overdue']) ?></strong></article>
                 <article><span>Closed</span><strong><?= number_format($referralStats['closed']) ?></strong></article>
             </div>
-            <form method="POST" action="clinic_operations.php" class="consultation-form">
+            <form method="POST" action="clinic_operations.php" class="consultation-form clinic-referral-form">
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                 <input type="hidden" name="action" value="add_referral">
                 <div class="consultation-form-grid">
@@ -539,8 +699,9 @@ try {
                         <label>Referral Reason *</label>
                         <textarea name="reason" rows="2" required placeholder="Reason for external referral"></textarea>
                     </div>
-                    <div class="consultation-field full-width">
-                        <label><input type="checkbox" name="action_required" value="1" checked> Follow-up action required</label>
+                    <div class="consultation-field full-width consultation-checkbox-field">
+                        <label for="action_required">Follow-up action required</label>
+                        <input id="action_required" type="checkbox" name="action_required" value="1" checked>
                     </div>
                     <div class="consultation-field">
                         <label>Follow-Up Due Date</label>
@@ -615,6 +776,7 @@ try {
                                         <input type="text" name="follow_up_outcome" placeholder="Outcome" maxlength="2000" value="<?= e($r['follow_up_outcome'] ?? '') ?>">
                                         <button type="submit" class="consultation-search-button">Update</button>
                                     </form>
+                                    <a href="clinic_record_history.php?type=Referral&amp;id=<?= (int)$r['id'] ?>">View History</a>
                                 </td>
                             </tr>
                         <?php endforeach; else: ?>
@@ -630,7 +792,7 @@ try {
         <!-- INCIDENT & FIRST-AID -->
         <section class="consultation-panel">
             <h2>Incident &amp; First-Aid Documentation</h2>
-            <form method="POST" action="clinic_operations.php" class="consultation-form">
+            <form method="POST" action="clinic_operations.php" class="consultation-form clinic-incident-form">
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                 <input type="hidden" name="action" value="add_incident">
                 <div class="consultation-form-grid">
@@ -661,8 +823,9 @@ try {
                         <label>First-Aid Actions Provided *</label>
                         <textarea name="first_aid_action" rows="2" required placeholder="Describe first-aid care provided"></textarea>
                     </div>
-                    <div class="consultation-field full-width">
-                        <label><input type="checkbox" name="referral_needed" value="1"> Referral needed</label>
+                    <div class="consultation-field full-width consultation-checkbox-field">
+                        <label for="referral_needed">Referral needed</label>
+                        <input id="referral_needed" type="checkbox" name="referral_needed" value="1">
                     </div>
                 </div>
                 <div class="consultation-form-footer">
@@ -705,6 +868,7 @@ try {
                                         <input type="text" name="outcome_notes" placeholder="Outcome notes" value="<?= e($inc['outcome_notes'] ?? '') ?>">
                                         <button type="submit" class="consultation-search-button">Save</button>
                                     </form>
+                                    <a href="clinic_record_history.php?type=Incident&amp;id=<?= (int)$inc['id'] ?>">View History</a>
                                 </td>
                             </tr>
                         <?php endforeach; else: ?>
@@ -716,5 +880,6 @@ try {
         </section>
         <?php endif; ?>
     </main>
+<script src="../../js/site-interactions.js" defer></script>
 </body>
 </html>

@@ -1,18 +1,19 @@
 <?php
 session_start();
+require_once __DIR__ . '/staff_profile_photo.php';
 if (!empty($_SESSION['must_change_password'])) {
     header('Location: ../change_initial_password.php');
     exit();
 }
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
-rbacRequireRole(['Staff', 'Administrator'], '../login.php');
+rbacRequireRole(['Staff'], '../login.php');
 
 if (
     !isset($_SESSION['admin_logged_in']) ||
     $_SESSION['admin_logged_in'] !== true ||
     !isset($_SESSION['user_role']) ||
-    !in_array($_SESSION['user_role'], ['Staff', 'Administrator'], true)
+    $_SESSION['user_role'] !== 'Staff'
 ) {
     header('Location: ../login.php');
     exit();
@@ -21,6 +22,7 @@ if (
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 $conn->set_charset('utf8mb4');
 $username = $_SESSION['admin_username'] ?? 'Clinic Staff';
+$profilePhotoUrl = staffProfilePhotoUrl();
 
 function e($value): string
 {
@@ -59,16 +61,53 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     $action = (string)($_POST['action'] ?? '');
+    $historyTransactionStarted = false;
     try {
         if ($action === 'delete') {
             $id = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
+            $deleted = false;
             if ($id && $id > 0) {
+                rbacEnsureClinicalHistoryTable($conn);
+                $conn->begin_transaction();
+                $historyTransactionStarted = true;
+                $beforeData = rbacFetchClinicalRecordSnapshot(
+                    $conn,
+                    'medical_examinations',
+                    (int)$id
+                );
+                if (!$beforeData) {
+                    $conn->rollback();
+                    $historyTransactionStarted = false;
+                    header('Location: medical_examinations.php?error=' . urlencode('The examination record was not found.'));
+                    exit();
+                }
+
                 $stmt = $conn->prepare('DELETE FROM medical_examinations WHERE id=?');
                 $stmt->bind_param('i', $id);
                 $stmt->execute();
+                $deleted = $stmt->affected_rows === 1;
                 $stmt->close();
+                if (!$deleted || !rbacLogClinicalHistory(
+                    $conn,
+                    'Medical Examination',
+                    (string)$id,
+                    'delete',
+                    $beforeData,
+                    null
+                )) {
+                    throw new RuntimeException('Unable to record medical examination history.');
+                }
+                $conn->commit();
+                $historyTransactionStarted = false;
             }
-            header('Location: medical_examinations.php?success=' . urlencode('Examination record deleted.'));
+            if ($deleted) {
+                rbacLog($conn, 'delete', 'Medical Examinations', 'Medical Examination', (string)$id, 'Examination record deleted');
+            }
+            header(
+                'Location: medical_examinations.php?' .
+                ($deleted ? 'success=' : 'error=') .
+                urlencode($deleted ? 'Examination record deleted.' : 'The examination record was not found.')
+            );
             exit();
         }
 
@@ -120,6 +159,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $measureWeight = $weight === '' ? null : $weight;
             $measureTemperature = $temperature === '' ? null : $temperature;
 
+            rbacEnsureClinicalHistoryTable($conn);
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
+            $beforeData = $id > 0
+                ? rbacFetchClinicalRecordSnapshot($conn, 'medical_examinations', $id)
+                : null;
+            if ($id > 0 && !$beforeData) {
+                throw new InvalidArgumentException('The examination record was not found.');
+            }
+
             if ($id > 0) {
                 $stmt = $conn->prepare(
                     'UPDATE medical_examinations SET student_id=?, student_id_no=?, examination_date=?, academic_year=?, height_cm=?, weight_kg=?, temperature=?, blood_pressure=?, allergies=?, current_medications=?, medical_history=?, physical_examination=?, assessment=?, recommendations=?, recorded_by=? WHERE id=?'
@@ -168,10 +217,39 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
             $stmt->execute();
             $stmt->close();
+            $savedId = $id > 0 ? $id : (int)$conn->insert_id;
+            $afterData = rbacFetchClinicalRecordSnapshot(
+                $conn,
+                'medical_examinations',
+                $savedId
+            );
+            if (!$afterData || !rbacLogClinicalHistory(
+                $conn,
+                'Medical Examination',
+                (string)$savedId,
+                $id > 0 ? 'update' : 'create',
+                $beforeData,
+                $afterData
+            )) {
+                throw new RuntimeException('Unable to record medical examination history.');
+            }
+            $conn->commit();
+            $historyTransactionStarted = false;
+            rbacLog(
+                $conn,
+                $id > 0 ? 'update' : 'create',
+                'Medical Examinations',
+                'Medical Examination',
+                (string)$savedId,
+                $id > 0 ? 'Examination record updated' : 'Examination record created'
+            );
             header('Location: medical_examinations.php?success=' . urlencode($id > 0 ? 'Examination record updated.' : 'Examination record added.'));
             exit();
         }
     } catch (Throwable $ex) {
+        if ($historyTransactionStarted) {
+            $conn->rollback();
+        }
         error_log('Medical examination save error: ' . $ex->getMessage());
         $message = $ex instanceof InvalidArgumentException ? $ex->getMessage() : 'Unable to save the examination record.';
         header('Location: medical_examinations.php?error=' . urlencode($message));
@@ -232,19 +310,25 @@ $records = $stmt->get_result();
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Medical Examinations - SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261119-examinations">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
     <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/staff-dashboard.js?v=20261201-staff-header-controls" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 <body class="staff-dashboard-body">
 <aside class="staff-sidebar">
-    <a href="staff_dashboard.php" class="staff-brand"><img src="../../image/logo2.png" alt="SHRCMS Logo"><div><h2>SHRCMS</h2><p>Clinic Management</p></div></a>
+    <a href="staff_dashboard.php" class="staff-brand"><img src="../../image/logo2.png" alt="SHRCMS Logo"><div><h2>SHRCMS</h2><p>Student Health Record</p></div></a>
+      <p class="sidebar-label">STAFF MENU</p>
       <nav class="staff-nav">
             <a href="staff_dashboard.php"><span><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"></span> Dashboard</a>
             <a href="clinic_consultation.php"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Clinic Consultation</a>
+            <a href="student_profiles.php"><span><img class="ui-icon" src="../../image/icon-student.svg" alt="" aria-hidden="true"></span> Student Profiles</a>
             <a href="clinic_operations.php?view=passes"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Clinic Passes</a>
-            <a href="clinic_operations.php?view=referrals"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Referrals</a>
-            <a href="clinic_operations.php?view=incidents"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Incidents</a>
             <a href="health_documentation.php"><span><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span> Health Documentation</a>
             <a href="medical_examinations.php" class="active"><span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span> Medical Examinations</a>
             <a href="scan_medical_certificate.php"><span><img class="ui-icon" src="../../image/icon-certificate.svg" alt="" aria-hidden="true"></span> Verify Certificate</a>
@@ -254,25 +338,32 @@ $records = $stmt->get_result();
 
             <p class="sidebar-label">REPORTS</p>
             <a href="clinic_reports.php"><span><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"></span> Clinic Reports</a>
-            <a href="../logout.php" class="logout-link"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
+            <?php if (($_SESSION['user_role'] ?? '') === 'Staff'): ?>
+                <a href="staff_profile.php"><span><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span> My Profile</a>
+            <?php endif; ?>
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
+            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');"><span><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span> Logout</a>
         </nav>
 
-        <div class="sidebar-bottom">
-            <p>Student Health Record</p>
-            <small>Clinic Management System</small>
-        </div>
     </aside>
 <main class="staff-main">
     <header class="staff-header">
-        <div><p class="page-eyebrow">STAFF PORTAL</p><h1>Medical Examinations</h1><p class="header-subtitle">Record school-required assessments actually conducted by the clinic.</p></div>
-        <div class="staff-user"><img src="../../image/logo2.png" alt="Staff profile"><div><strong><?= e($username) ?></strong><span>Clinic Staff</span></div></div>
+        <div>
+            <p class="staff-page-breadcrumb">
+                <span>Pages</span>
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">Medical Examinations</span>
+            </p>
+            <h1>Medical Examinations</h1>
+        </div>
+        <?php require __DIR__ . '/staff-header-controls.php'; ?>
     </header>
 
     <?php if ($success !== ''): ?><div class="sp-alert sp-alert-success"><?= e($success) ?></div><?php endif; ?>
     <?php if ($error !== ''): ?><div class="sp-alert sp-alert-error"><?= e($error) ?></div><?php endif; ?>
 
     <section class="sp-panel" id="examination-form">
-        <div class="sp-panel-heading"><div><h2><?= $editing ? 'Edit Examination Record' : 'Add Examination Record' ?></h2><p>Only record measurements and assessments completed by clinic personnel.</p></div><?php if ($editing): ?><a class="sp-button sp-button-light" href="medical_examinations.php">Cancel Edit</a><?php endif; ?></div>
+        <div class="sp-panel-heading"><div><h2><?= $editing ? 'Edit Examination Record' : 'Add Examination Record' ?></h2><p>Record only examinations completed by clinic personnel. SHRCMS stores staff-entered information; it does not diagnose, prescribe, or make medical-clearance decisions.</p></div><?php if ($editing): ?><a class="sp-button sp-button-light" href="medical_examinations.php">Cancel Edit</a><?php endif; ?></div>
         <form method="POST" action="medical_examinations.php" class="sp-form">
             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
             <input type="hidden" name="action" value="save">
@@ -326,7 +417,7 @@ $records = $stmt->get_result();
                         <td><?= $measurements ? implode('<br>', $measurements) : 'Not recorded' ?></td>
                         <td><?= nl2br(e($record['physical_examination'])) ?></td>
                         <td><?= e($record['assessment'] ?: '—') ?></td>
-                        <td><div class="sp-row-actions"><a class="sp-edit" href="medical_examinations.php?edit=<?= (int)$record['id'] ?>#examination-form">Edit</a><form method="POST" action="medical_examinations.php" onsubmit="return confirm('Delete this examination record?');"><input type="hidden" name="csrf_token" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$record['id'] ?>"><button type="submit" class="sp-delete">Delete</button></form></div></td>
+                        <td><div class="sp-row-actions"><a class="sp-edit" href="medical_examinations.php?edit=<?= (int)$record['id'] ?>#examination-form">Edit</a><a href="clinic_record_history.php?type=Medical%20Examination&amp;id=<?= (int)$record['id'] ?>">View History</a><form method="POST" action="medical_examinations.php" onsubmit="return confirm('Delete this examination record?');"><input type="hidden" name="csrf_token" value="<?= e($csrf) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$record['id'] ?>"><button type="submit" class="sp-delete">Delete</button></form></div></td>
                     </tr>
                     <?php endwhile; ?>
                 <?php else: ?>

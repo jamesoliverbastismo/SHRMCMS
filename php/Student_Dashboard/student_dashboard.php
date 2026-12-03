@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/student_helper.php';
+require_once __DIR__ . '/student_profile_photo.php';
 requireStudentSession();
 
 require_once __DIR__ . '/../db.php';
@@ -18,15 +19,25 @@ $student = findLinkedStudent(
     $sessionEmail,
     'id, student_id_no, fullname, age, gender, course_year'
 );
+$profilePhotoUrl = studentProfilePhotoUrl(
+    $student ? (string)$student['student_id_no'] : ''
+);
 
 $totalVisits = 0;
 $totalHealthRecords = 0;
 $todayVisits = 0;
 $recentVisits = [];
 $databaseMessage = '';
+$studentChartData = [
+    'labels' => [],
+    'visits' => [],
+    'healthRecords' => [],
+    'error' => '',
+];
 
 if ($student) {
-    $studentDatabaseIdStr = (string)(int)$student['id'];
+    $studentDatabaseId = (int)$student['id'];
+    $studentDatabaseIdStr = (string)$studentDatabaseId;
     $studentIdNo = (string)$student['student_id_no'];
     $username = $student['fullname'];
 
@@ -54,6 +65,21 @@ if ($student) {
         $stmt->execute();
         $totalHealthRecords = (int)($stmt->get_result()->fetch_assoc()['total'] ?? 0);
         $stmt->close();
+    }
+
+    $examinationCount = $conn->prepare(
+        'SELECT COUNT(*) AS total
+         FROM medical_examinations
+         WHERE student_id = ?'
+    );
+    if ($examinationCount) {
+        $examinationCount->bind_param('i', $studentDatabaseId);
+        $examinationCount->execute();
+        $totalHealthRecords += (int)($examinationCount->get_result()->fetch_assoc()['total'] ?? 0);
+        $examinationCount->close();
+    } else {
+        error_log('Unable to prepare student examination count: ' . $conn->error);
+        $databaseMessage = 'Some of your health-record totals could not be loaded.';
     }
 
     // Consultations recorded today
@@ -87,6 +113,103 @@ if ($student) {
         }
         $stmt->close();
     }
+
+    try {
+        $currentMonth = new DateTimeImmutable('first day of this month');
+        $visitsByMonth = [];
+        $healthRecordsByMonth = [];
+
+        for ($offset = 11; $offset >= 0; $offset--) {
+            $month = $currentMonth->modify('-' . $offset . ' months');
+            $monthKey = $month->format('Y-m');
+            $studentChartData['labels'][] = $month->format('M Y');
+            $visitsByMonth[$monthKey] = 0;
+            $healthRecordsByMonth[$monthKey] = 0;
+        }
+
+        $periodStart = $currentMonth->modify('-11 months')->format('Y-m-d');
+        $periodEnd = $currentMonth->modify('+1 month')->format('Y-m-d');
+
+        $consultationTrend = $conn->prepare(
+            "SELECT DATE_FORMAT(consultation_date, '%Y-%m') AS month_key, COUNT(*) AS total
+             FROM consultations
+             WHERE (student_id = ? OR student_id = ?)
+               AND consultation_date >= ? AND consultation_date < ?
+             GROUP BY month_key
+             ORDER BY month_key"
+        );
+        if (!$consultationTrend) {
+            throw new mysqli_sql_exception('Unable to prepare student consultation chart query: ' . $conn->error);
+        }
+        $consultationTrend->bind_param(
+            'ssss',
+            $studentDatabaseIdStr,
+            $studentIdNo,
+            $periodStart,
+            $periodEnd
+        );
+        $consultationTrend->execute();
+        $consultationRows = $consultationTrend->get_result();
+        while ($row = $consultationRows->fetch_assoc()) {
+            if (array_key_exists($row['month_key'], $visitsByMonth)) {
+                $visitsByMonth[$row['month_key']] = (int)$row['total'];
+            }
+        }
+        $consultationTrend->close();
+
+        $healthRecordTrend = $conn->prepare(
+            "SELECT DATE_FORMAT(examination_date, '%Y-%m') AS month_key, COUNT(*) AS total
+             FROM health_documentation
+             WHERE student_id_no = ?
+               AND examination_date >= ? AND examination_date < ?
+             GROUP BY month_key
+             ORDER BY month_key"
+        );
+        if (!$healthRecordTrend) {
+            throw new mysqli_sql_exception('Unable to prepare student health-record chart query: ' . $conn->error);
+        }
+        $healthRecordTrend->bind_param('sss', $studentIdNo, $periodStart, $periodEnd);
+        $healthRecordTrend->execute();
+        $healthRecordRows = $healthRecordTrend->get_result();
+        while ($row = $healthRecordRows->fetch_assoc()) {
+            if (array_key_exists($row['month_key'], $healthRecordsByMonth)) {
+                $healthRecordsByMonth[$row['month_key']] = (int)$row['total'];
+            }
+        }
+        $healthRecordTrend->close();
+
+        $medicalExaminationTrend = $conn->prepare(
+            "SELECT DATE_FORMAT(examination_date, '%Y-%m') AS month_key, COUNT(*) AS total
+             FROM medical_examinations
+             WHERE student_id = ?
+               AND examination_date >= ? AND examination_date < ?
+             GROUP BY month_key
+             ORDER BY month_key"
+        );
+        if (!$medicalExaminationTrend) {
+            throw new mysqli_sql_exception('Unable to prepare student examination chart query: ' . $conn->error);
+        }
+        $medicalExaminationTrend->bind_param(
+            'iss',
+            $studentDatabaseId,
+            $periodStart,
+            $periodEnd
+        );
+        $medicalExaminationTrend->execute();
+        $medicalExaminationRows = $medicalExaminationTrend->get_result();
+        while ($row = $medicalExaminationRows->fetch_assoc()) {
+            if (array_key_exists($row['month_key'], $healthRecordsByMonth)) {
+                $healthRecordsByMonth[$row['month_key']] += (int)$row['total'];
+            }
+        }
+        $medicalExaminationTrend->close();
+
+        $studentChartData['visits'] = array_values($visitsByMonth);
+        $studentChartData['healthRecords'] = array_values($healthRecordsByMonth);
+    } catch (mysqli_sql_exception $exception) {
+        error_log('Student dashboard chart query failed: ' . $exception->getMessage());
+        $studentChartData['error'] = 'Clinic activity analytics are temporarily unavailable.';
+    }
 } else {
     $databaseMessage =
         'Your student account is not linked to a student health profile yet. '
@@ -100,10 +223,17 @@ if ($student) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Dashboard | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-student-dashboard-charts">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/chart.js/dist/chart.umd.min.js" defer></script>
+    <script src="../../js/student-dashboard-charts.js?v=20261201-student-dashboard" defer></script>
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
-<body class="student-dashboard-body">
+<body class="student-dashboard-body student-dashboard-home-body">
 
     <div class="student-layout">
 
@@ -113,7 +243,7 @@ if ($student) {
                 <img src="../../image/logo2.png" alt="SHRCMS Logo">
                 <div class="student-brand-text">
                     <strong>SHRCMS</strong>
-                    <span>Student Health Record &amp; Clinic Management System</span>
+                    <span>Student Health Record</span>
                 </div>
             </div>
 
@@ -147,6 +277,7 @@ if ($student) {
             </nav>
 
             <div class="student-sidebar-bottom">
+                <?php require __DIR__ . '/sidebar-profile.php'; ?>
                 <a
                     href="../logout.php"
                     class="student-nav-link student-logout"
@@ -163,20 +294,14 @@ if ($student) {
             <!-- HEADER -->
             <header class="student-header">
                 <div class="student-header-title">
+                    <nav class="portal-page-breadcrumb" aria-label="Breadcrumb">
+                        <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Dashboard</span>
+                    </nav>
                     <h1>Student Dashboard</h1>
                     <p>View your health information and clinic activity.</p>
                 </div>
 
-                <div class="student-profile">
-                    <div class="student-avatar">
-                        <img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true">
-                    </div>
-
-                    <div class="student-profile-info">
-                        <strong><?= e($username) ?></strong>
-                        <span>Student</span>
-                    </div>
-                </div>
+                <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
             </header>
 
             <!-- DASHBOARD CONTENT -->
@@ -270,6 +395,22 @@ if ($student) {
                         </span>
                     </article>
                 </section>
+
+                <?php if ($student): ?>
+                    <section class="student-panel student-dashboard-chart-panel" aria-labelledby="student-activity-chart-title">
+                        <div class="student-panel-heading">
+                            <div>
+                                <h2 id="student-activity-chart-title">Clinic activity trends</h2>
+                                <p>Your clinic visits and health records over the last 12 months.</p>
+                            </div>
+                        </div>
+                        <div class="student-dashboard-chart-frame">
+                            <canvas id="student-activity-chart" role="img"
+                                aria-label="Line chart showing your clinic visits and health records by month"></canvas>
+                            <p class="student-dashboard-chart-empty" hidden>No clinic activity is recorded for this period.</p>
+                        </div>
+                    </section>
+                <?php endif; ?>
 
                 <!-- STUDENT DETAILS -->
                 <?php if ($student): ?>
@@ -392,6 +533,12 @@ if ($student) {
         </main>
     </div>
 
+    <?php if ($student): ?>
+        <script id="student-dashboard-chart-data" type="application/json"><?= json_encode(
+            $studentChartData,
+            JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+        ) ?></script>
+    <?php endif; ?>
 </body>
 
 </html>

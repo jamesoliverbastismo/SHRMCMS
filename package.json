@@ -1,6 +1,8 @@
 {
   "private": true,
   "dependencies": {
-    "qrcode-generator": "^2.0.4"
+    "chart.js": "^4.6.2",
+    "qrcode-generator": "^2.0.4",
+    "sweetalert2": "^11.26.26"
   }
 }

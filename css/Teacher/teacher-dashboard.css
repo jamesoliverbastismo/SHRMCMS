@@ -18,8 +18,13 @@ body.teacher-dashboard-body {
     margin: 0;
     background: var(--teacher-background);
     color: var(--teacher-text);
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     font-size: 14px;
+    line-height: 1.5;
+}
+
+body.teacher-dashboard-body * {
+    font-family: inherit;
 }
 
 .teacher-layout {
@@ -75,6 +80,8 @@ body.teacher-dashboard-body {
 }
 
 .teacher-nav-label {
+    display: block;
+    text-align: center;
     margin: 25px 10px 11px;
     color: #91add1;
     font-size: 10px;
@@ -84,6 +91,7 @@ body.teacher-dashboard-body {
 
 .teacher-navigation {
     display: flex;
+    flex: 1;
     flex-direction: column;
     gap: 6px;
 }
@@ -98,6 +106,10 @@ body.teacher-dashboard-body {
     color: #dce8f8;
     font-size: 13px;
     text-decoration: none;
+}
+
+.teacher-nav-link.teacher-logout {
+    margin-top: auto;
 }
 
 .teacher-nav-link img {
@@ -541,8 +553,10 @@ body.teacher-dashboard-body {
 .teacher-status.authorized,
 .teacher-status.returned,
 .teacher-reviewed {
-    background: #e6f7ed;
-    color: #197247;
+    background: #EFF9F6;
+    color: #117B78;
+    border: 1px solid #A9DDD8;
+    box-shadow: 0 5px 14px rgba(21, 158, 154, 0.10);
 }
 
 .teacher-status.not-authorized,
@@ -602,6 +616,29 @@ body.teacher-dashboard-body {
     line-height: 1.6;
 }
 
+.teacher-dashboard-chart-frame {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    height: 300px;
+    padding: 14px 20px 18px;
+}
+
+.teacher-dashboard-chart-empty {
+    position: absolute;
+    inset: 14px 20px 18px;
+    display: grid;
+    place-items: center;
+    margin: 0;
+    color: var(--teacher-muted);
+    font-size: 11px;
+    text-align: center;
+}
+
+.teacher-dashboard-chart-empty[hidden] {
+    display: none;
+}
+
 @media (max-width: 1050px) {
     .teacher-header,
     .teacher-content {
@@ -635,6 +672,10 @@ body.teacher-dashboard-body {
     .teacher-navigation {
         display: grid;
         grid-template-columns: 1fr 1fr;
+    }
+
+    .teacher-nav-link.teacher-logout {
+        margin-top: 0;
     }
 
     .teacher-nav-link {
@@ -687,12 +728,30 @@ body.teacher-dashboard-body {
     .teacher-table {
         min-width: 670px;
     }
+
+    .teacher-dashboard-chart-frame {
+        height: 320px;
+        padding: 12px 14px 16px;
+    }
+
+    .teacher-dashboard-chart-empty {
+        inset: 12px 14px 16px;
+    }
 }
 
 @media (max-width: 460px) {
     .teacher-header {
         flex-direction: column;
         gap: 12px;
+    }
+
+    .teacher-dashboard-chart-frame {
+        height: 330px;
+        padding: 10px 8px 14px;
+    }
+
+    .teacher-dashboard-chart-empty {
+        inset: 10px 8px 14px;
     }
 
     .teacher-profile {
@@ -710,6 +769,80 @@ body.teacher-dashboard-body {
     .teacher-panel-heading {
         align-items: flex-start;
         flex-direction: column;
+        padding: 16px;
+    }
+}
+
+html body.teacher-dashboard-home-body .teacher-main {
+    min-height: calc(100vh - 40px);
+    margin: 20px 20px 20px 270px;
+    border: 1px solid #dce5ed;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 7px 22px rgba(16, 40, 59, 0.05);
+}
+
+html body.teacher-dashboard-home-body .teacher-header {
+    border: 0;
+    border-radius: 4px;
+    background: #082b61;
+}
+
+html body.teacher-dashboard-home-body .teacher-header h1,
+html body.teacher-dashboard-home-body .teacher-profile strong {
+    color: #fff;
+}
+
+html body.teacher-dashboard-home-body .teacher-eyebrow {
+    color: #64d1ca;
+}
+
+html body.teacher-dashboard-home-body .teacher-header p,
+html body.teacher-dashboard-home-body .teacher-profile small {
+    color: #d3e2f2;
+}
+
+html body.teacher-dashboard-home-body .teacher-content {
+    width: 100%;
+    max-width: none;
+    padding: 22px;
+}
+
+html body.teacher-dashboard-home-body .teacher-welcome {
+    border-radius: 4px;
+    background: #082b61;
+}
+
+html body.teacher-dashboard-home-body .teacher-summary .teacher-stat-card,
+html body.teacher-dashboard-home-body .teacher-records-panel,
+html body.teacher-dashboard-home-body .teacher-empty-assignment {
+    border-radius: 4px;
+}
+
+html body.teacher-dashboard-home-body .teacher-panel-heading {
+    border: 0;
+    border-radius: 4px;
+    background: #082b61;
+}
+
+html body.teacher-dashboard-home-body .teacher-panel-heading h2,
+html body.teacher-dashboard-home-body .teacher-panel-heading p {
+    color: #fff;
+}
+
+html body.teacher-dashboard-home-body .teacher-search-form button,
+html body.teacher-dashboard-home-body .teacher-search-form a,
+html body.teacher-dashboard-home-body .teacher-review-button {
+    border-radius: 4px;
+}
+
+@media (max-width: 760px) {
+    html body.teacher-dashboard-home-body .teacher-main {
+        min-height: auto;
+        margin: 12px;
+    }
+
+    html body.teacher-dashboard-home-body .teacher-content {
         padding: 16px;
     }
 }

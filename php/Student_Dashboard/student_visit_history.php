@@ -1,6 +1,7 @@
 <?php
 session_start();
 require_once __DIR__ . '/student_helper.php';
+require_once __DIR__ . '/student_profile_photo.php';
 requireStudentSession();
 
 require_once __DIR__ . '/../db.php';
@@ -18,6 +19,9 @@ $student = findLinkedStudent(
     $studentIdNo,
     $sessionEmail,
     'id, student_id_no, fullname'
+);
+$profilePhotoUrl = studentProfilePhotoUrl(
+    $student ? (string)$student['student_id_no'] : ''
 );
 $visits = [];
 
@@ -55,7 +59,12 @@ if ($student) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Clinic Visit History | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
 <body class="student-dashboard-body">
@@ -67,7 +76,7 @@ if ($student) {
                 <img src="../../image/logo2.png" alt="SHRCMS Logo">
                 <div class="student-brand-text">
                     <strong>SHRCMS</strong>
-                    <span>Student Health Record &amp; Clinic Management System</span>
+                    <span>Student Health Record</span>
                 </div>
             </div>
 
@@ -101,6 +110,7 @@ if ($student) {
             </nav>
 
             <div class="student-sidebar-bottom">
+                <?php require __DIR__ . '/sidebar-profile.php'; ?>
                 <a href="../logout.php" class="student-nav-link student-logout" onclick="return confirm('Are you sure you want to log out?');">
                     <span class="nav-icon"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span>
                     <span>Log Out</span>
@@ -112,17 +122,14 @@ if ($student) {
         <main class="student-main">
             <header class="student-header">
                 <div class="student-header-title">
+                    <nav class="portal-page-breadcrumb" aria-label="Breadcrumb">
+                        <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Visit History</span>
+                    </nav>
                     <h1>Clinic Visit History</h1>
                     <p>View all your recorded clinic visits and consultations.</p>
                 </div>
 
-                <div class="student-profile">
-                    <div class="student-avatar"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></div>
-                    <div class="student-profile-info">
-                        <strong><?= e($username) ?></strong>
-                        <span>Student</span>
-                    </div>
-                </div>
+                <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
             </header>
 
             <section class="student-content">

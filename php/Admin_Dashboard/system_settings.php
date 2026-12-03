@@ -12,6 +12,7 @@ if (
 
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
+require_once __DIR__ . '/admin_profile_photo.php';
 rbacRequireRole(['Administrator'], '../login.php');
 $conn->set_charset('utf8mb4');
 
@@ -20,8 +21,15 @@ function e($value): string {
 }
 
 $username = $_SESSION['admin_username'] ?? 'Administrator';
+$adminProfilePhotoUrl = adminProfilePhotoUrl();
+$adminProfileInitials = adminProfileInitials($username);
 $message = '';
 $messageType = 'success';
+$profilePhotoCsrfToken = $_SESSION['admin_profile_photo_csrf'] ?? '';
+if (!is_string($profilePhotoCsrfToken) || $profilePhotoCsrfToken === '') {
+    $profilePhotoCsrfToken = bin2hex(random_bytes(32));
+    $_SESSION['admin_profile_photo_csrf'] = $profilePhotoCsrfToken;
+}
 
 $defaults = [
     'system_name' => 'SHRCMS',
@@ -38,7 +46,29 @@ $conn->query(
     "INSERT IGNORE INTO system_settings (id) VALUES (1)"
 );
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST' &&
+    ($_POST['action'] ?? '') === 'upload_admin_profile_photo'
+) {
+    $submittedToken = $_POST['profile_photo_csrf'] ?? '';
+    if (!is_string($submittedToken) || !hash_equals($profilePhotoCsrfToken, $submittedToken)) {
+        $message = 'Invalid profile photo submission. Please refresh and try again.';
+        $messageType = 'error';
+    } else {
+        $adminId = filter_var($_SESSION['user_id'] ?? null, FILTER_VALIDATE_INT);
+        $uploadError = '';
+        if ($adminId === false || $adminId === null || $adminId < 1) {
+            $message = 'Unable to identify the administrator account.';
+            $messageType = 'error';
+        } elseif (saveAdminProfilePhoto($_FILES['admin_profile_photo'] ?? [], $adminId, $uploadError)) {
+            $message = 'Profile photo updated successfully.';
+            $adminProfilePhotoUrl = adminProfilePhotoUrl();
+        } else {
+            $message = $uploadError;
+            $messageType = 'error';
+        }
+    }
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $systemName = trim($_POST['system_name'] ?? '');
     $schoolName = trim($_POST['school_name'] ?? '');
     $primaryColor = $_POST['primary_color'] ?? '';
@@ -131,8 +161,8 @@ $sidebarColor = $settings['sidebar_color'];
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>System Settings | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261114-icons">
-    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261115-admin-menu-cleanup">
+    <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
+    <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261122-admin-page-subtitles">
 
     <style>
         :root {
@@ -140,7 +170,14 @@ $sidebarColor = $settings['sidebar_color'];
             --admin-sidebar: <?= e($sidebarColor) ?>;
         }
     </style>
-    <link rel="stylesheet" href="../../css/Admin/system-settings.css">
+    <link rel="stylesheet" href="../../css/Admin/system-settings.css?v=20261128-admin-profile-photo">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261127-role-menu-labels">
+    <link rel="stylesheet" href="../../css/Admin/admin-header.css?v=20261201-shared-admin-header">
+    <link rel="stylesheet" href="../../css/Admin/admin-cards.css?v=20261201-sidebar-states">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
 </head>
 
 <body class="admin-dashboard-body">
@@ -150,16 +187,18 @@ $sidebarColor = $settings['sidebar_color'];
         <img src="../../image/logo2.png" alt="SHRCMS Logo">
         <div>
             <h3>SHRCMS</h3>
-            <p>Student Health Record &amp; Clinic Management System</p>
+            <p>Student Health Record &amp; Clinic Management</p>
         </div>
     </div>
 
     <nav aria-label="Administrator navigation">
-        <a href="admin_dashboard.php"><img class="ui-icon" src="../../image/icon-dashboard.svg" alt="" aria-hidden="true"> Dashboard</a>
+        <p class="admin-nav-label">ADMIN MENU</p>
+        <a href="admin_dashboard.php"><img class="ui-icon" src="../../image/icon-dashboard.svg?v=20261201-grid-icon" alt="" aria-hidden="true"> Dashboard</a>
         <a href="user_management.php"><img class="ui-icon" src="../../image/icon-users.svg" alt="" aria-hidden="true"> User Accounts</a>
         <a href="staff_management.php"><img class="ui-icon" src="../../image/icon-staff.svg" alt="" aria-hidden="true"> Staff Management</a>
         <a href="system_reports.php"><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"> System Reports</a>
         <a href="system_settings.php" class="active" aria-current="page"><img class="ui-icon" src="../../image/icon-settings.svg" alt="" aria-hidden="true"> Security &amp; Settings</a>
+        <?php require __DIR__ . '/sidebar-profile.php'; ?>
         <a href="../logout.php" class="logout-link"
            onclick="return confirm('Are you sure you want to log out?');">
             <img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout
@@ -168,29 +207,41 @@ $sidebarColor = $settings['sidebar_color'];
 </aside>
 
 <main class="admin-main-content">
-    <header class="admin-header-bar">
-        <h2>System Settings</h2>
-        <div class="admin-profile-info">
-            <img src="../../image/logo2.png" alt="Administrator">
-            <div class="admin-profile-text">
-                <h4><?= e($username) ?></h4>
-                <p>Administrator</p>
-            </div>
-        </div>
-    </header>
+    <?php
+    $adminHeaderTitle = 'System Settings';
+    require __DIR__ . '/admin_header.php';
+    ?>
 
     <div class="admin-dashboard-container settings-content">
-        <div class="admin-section-title">Configuration</div>
-        <p class="settings-description">
-            Manage the system's general information and display preferences.
-            Changes are saved to your SHRCMS database.
-        </p>
-
         <?php if ($message !== ''): ?>
             <div class="settings-alert <?= $messageType === 'error' ? 'error' : '' ?>">
                 <?= e($message) ?>
             </div>
         <?php endif; ?>
+
+        <section class="settings-panel">
+            <h3>Admin Profile Photo</h3>
+            <p>Upload a JPG, PNG, or WebP image up to 5 MB. It will appear across admin pages.</p>
+            <div class="profile-photo-panel">
+                <?php if ($adminProfilePhotoUrl !== null): ?>
+                    <img class="profile-photo-preview" src="<?= e($adminProfilePhotoUrl) ?>"
+                         alt="<?= e($username) ?> profile photo preview">
+                <?php else: ?>
+                    <span class="profile-photo-preview admin-profile-avatar" aria-hidden="true">
+                        <?= e($adminProfileInitials) ?>
+                    </span>
+                <?php endif; ?>
+                <form class="profile-photo-form" method="POST" action="system_settings.php"
+                      enctype="multipart/form-data">
+                    <input type="hidden" name="action" value="upload_admin_profile_photo">
+                    <input type="hidden" name="profile_photo_csrf"
+                           value="<?= e($profilePhotoCsrfToken) ?>">
+                    <input type="file" name="admin_profile_photo"
+                           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp" required>
+                    <button type="submit" class="settings-button">Upload Photo</button>
+                </form>
+            </div>
+        </section>
 
         <form method="POST" action="system_settings.php">
             <section class="settings-panel">

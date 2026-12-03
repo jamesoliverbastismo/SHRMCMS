@@ -56,6 +56,11 @@ $summary = [
     'todays_passes' => 0,
     'pending_authorization' => 0,
     'pending_returns' => 0,
+    'processed_authorization' => 0,
+    'pending_reviews' => 0,
+    'reviewed_passes' => 0,
+    'pending_return_confirmations' => 0,
+    'confirmed_return_confirmations' => 0,
 ];
 
 if ($teacherId < 1) {
@@ -106,8 +111,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirectTeacher('Invalid clinic pass record.', 'error');
     }
 
+    $historyTransactionStarted = false;
     try {
         if ($action === 'confirm_return') {
+            rbacEnsureClinicalHistoryTable($conn);
+            $conn->begin_transaction();
+            $historyTransactionStarted = true;
+            $beforeData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_passes', (int)$passId);
+            if (!$beforeData) {
+                throw new RuntimeException('Clinic pass not found.');
+            }
+
             $stmt = $conn->prepare(
                 "UPDATE clinic_passes p
                  INNER JOIN students s
@@ -128,6 +142,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt->close();
 
             if ($confirmed) {
+                $afterData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_passes', (int)$passId);
+                if (!$afterData || !rbacLogClinicalHistory(
+                    $conn,
+                    'Clinic Pass',
+                    (string)$passId,
+                    'teacher_confirm_return',
+                    $beforeData,
+                    $afterData
+                )) {
+                    throw new RuntimeException('Unable to record the return confirmation history.');
+                }
+                $conn->commit();
+                $historyTransactionStarted = false;
                 rbacLog(
                     $conn,
                     'confirm return',
@@ -136,6 +163,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     (string)$passId,
                     'Teacher confirmed that the student returned to class'
                 );
+            } else {
+                $conn->rollback();
+                $historyTransactionStarted = false;
             }
 
             redirectTeacher(
@@ -144,6 +174,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     : 'This student is not assigned to you, return confirmation is not enabled, or the return was already confirmed.',
                 $confirmed ? 'success' : 'error'
             );
+        }
+
+        rbacEnsureClinicalHistoryTable($conn);
+        $conn->begin_transaction();
+        $historyTransactionStarted = true;
+        $beforeData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_passes', (int)$passId);
+        if (!$beforeData) {
+            throw new RuntimeException('Clinic pass not found.');
         }
 
         $stmt = $conn->prepare(
@@ -165,7 +203,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $reviewed = $stmt->affected_rows === 1;
         $stmt->close();
         if ($reviewed) {
+            $afterData = rbacFetchClinicalRecordSnapshot($conn, 'clinic_passes', (int)$passId);
+            if (!$afterData || !rbacLogClinicalHistory(
+                $conn,
+                'Clinic Pass',
+                (string)$passId,
+                'teacher_review',
+                $beforeData,
+                $afterData
+            )) {
+                throw new RuntimeException('Unable to record the review history.');
+            }
+            $conn->commit();
+            $historyTransactionStarted = false;
             rbacLog($conn, 'review', 'Teacher Dashboard', 'Clinic Pass', (string)$passId, 'Clinic pass marked as reviewed');
+        } else {
+            $conn->rollback();
+            $historyTransactionStarted = false;
         }
 
         redirectTeacher(
@@ -175,8 +229,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $reviewed ? 'success' : 'error'
         );
     } catch (mysqli_sql_exception $exception) {
+        if ($historyTransactionStarted) {
+            $conn->rollback();
+        }
         error_log('Teacher pass review failed: ' . $exception->getMessage());
         redirectTeacher('Unable to update the review. Please try again.', 'error');
+    } catch (RuntimeException $exception) {
+        if ($historyTransactionStarted) {
+            $conn->rollback();
+        }
+        error_log('Teacher return confirmation failed: ' . $exception->getMessage());
+        redirectTeacher('Unable to update the clinic pass. Please try again.', 'error');
     }
 }
 
@@ -211,11 +274,23 @@ try {
                          AND DATE(p.pass_date) = CURDATE(), p.id, NULL)) AS todays_passes,
                 COUNT(DISTINCT IF(a.can_view_authorization = 1
                          AND p.authorization_status = \'Pending\', p.id, NULL)) AS pending_authorization,
+                COUNT(DISTINCT IF(a.can_view_authorization = 1
+                         AND p.authorization_status <> \'Pending\', p.id, NULL)) AS processed_authorization,
                 COUNT(DISTINCT IF(
                     (a.can_confirm_returns = 1 AND p.teacher_confirmed_return_at IS NULL)
                     OR (a.can_view_return_records = 1 AND p.return_status = \'Pending\'),
                     p.id, NULL
-                )) AS pending_returns
+                )) AS pending_returns,
+                COUNT(DISTINCT IF(a.can_review = 1 AND r.reviewed_at IS NULL,
+                         p.id, NULL)) AS pending_reviews,
+                COUNT(DISTINCT IF(a.can_review = 1 AND r.reviewed_at IS NOT NULL,
+                         p.id, NULL)) AS reviewed_passes,
+                COUNT(DISTINCT IF(a.can_confirm_returns = 1
+                         AND p.teacher_confirmed_return_at IS NULL, p.id, NULL))
+                    AS pending_return_confirmations,
+                COUNT(DISTINCT IF(a.can_confirm_returns = 1
+                         AND p.teacher_confirmed_return_at IS NOT NULL, p.id, NULL))
+                    AS confirmed_return_confirmations
              FROM clinic_passes p
              INNER JOIN students s
                  ON s.student_id_no COLLATE utf8mb4_unicode_ci =
@@ -224,6 +299,8 @@ try {
                  ON a.teacher_id = ?
                  AND a.course_year COLLATE utf8mb4_unicode_ci =
                      s.course_year COLLATE utf8mb4_unicode_ci
+             LEFT JOIN teacher_pass_reviews r
+                 ON r.pass_id = p.id AND r.teacher_id = a.teacher_id
              WHERE a.can_view_passes = 1 OR a.can_view_authorization = 1
                    OR a.can_view_return_records = 1 OR a.can_confirm_returns = 1
                    OR a.can_review = 1'
@@ -293,6 +370,13 @@ $canViewAuthorization = false;
 $canViewReturnRecords = false;
 $canConfirmReturns = false;
 $canReview = false;
+$teacherChartData = [
+    'labels' => [],
+    'values' => [],
+    'error' => $databaseError !== ''
+        ? 'Clinic pass analytics are temporarily unavailable.'
+        : '',
+];
 
 foreach ($assignments as $assignment) {
     $canViewPasses = $canViewPasses || (int)$assignment['can_view_passes'] === 1;
@@ -300,6 +384,29 @@ foreach ($assignments as $assignment) {
     $canViewReturnRecords = $canViewReturnRecords || (int)$assignment['can_view_return_records'] === 1;
     $canConfirmReturns = $canConfirmReturns || (int)$assignment['can_confirm_returns'] === 1;
     $canReview = $canReview || (int)$assignment['can_review'] === 1;
+}
+
+if ($canViewPasses) {
+    $teacherChartData['labels'][] = 'Clinic passes';
+    $teacherChartData['values'][] = (int)$summary['visible_passes'];
+}
+if ($canViewAuthorization) {
+    $teacherChartData['labels'][] = 'Authorization pending';
+    $teacherChartData['values'][] = (int)$summary['pending_authorization'];
+    $teacherChartData['labels'][] = 'Authorization processed';
+    $teacherChartData['values'][] = (int)$summary['processed_authorization'];
+}
+if ($canReview) {
+    $teacherChartData['labels'][] = 'Awaiting review';
+    $teacherChartData['values'][] = (int)$summary['pending_reviews'];
+    $teacherChartData['labels'][] = 'Passes reviewed';
+    $teacherChartData['values'][] = (int)$summary['reviewed_passes'];
+}
+if ($canConfirmReturns) {
+    $teacherChartData['labels'][] = 'Return confirmation pending';
+    $teacherChartData['values'][] = (int)$summary['pending_return_confirmations'];
+    $teacherChartData['labels'][] = 'Return confirmed';
+    $teacherChartData['values'][] = (int)$summary['confirmed_return_confirmations'];
 }
 ?>
 <!DOCTYPE html>
@@ -309,17 +416,24 @@ foreach ($assignments as $assignment) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Teacher Dashboard | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Teacher/teacher-dashboard.css?v=20261117">
+    <link rel="stylesheet" href="../../css/Teacher/teacher-dashboard.css?v=20261201-teacher-charts">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/chart.js/dist/chart.umd.min.js" defer></script>
+    <script src="../../js/teacher-dashboard-charts.js?v=20261201-teacher-charts" defer></script>
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
-<body class="teacher-dashboard-body">
+<body class="teacher-dashboard-body teacher-dashboard-home-body">
     <div class="teacher-layout">
         <aside class="teacher-sidebar">
             <a class="teacher-brand" href="teacher_dashboard.php">
                 <img src="../../image/logo2.png" alt="SHRCMS Logo">
                 <span>
                     <strong>SHRCMS</strong>
-                    <small>Teacher Portal</small>
+                    <small>Student Health Record</small>
                 </span>
             </a>
 
@@ -329,7 +443,8 @@ foreach ($assignments as $assignment) {
                     <img src="../../image/icon-dashboard.svg" alt="" aria-hidden="true">
                     <span>Dashboard</span>
                 </a>
-                <a class="teacher-nav-link" href="../logout.php"
+                <?php require __DIR__ . '/sidebar-profile.php'; ?>
+                <a class="teacher-nav-link teacher-logout" href="../logout.php"
                     onclick="return confirm('Are you sure you want to log out?');">
                     <img src="../../image/icon-logout.svg" alt="" aria-hidden="true">
                     <span>Log Out</span>
@@ -345,17 +460,13 @@ foreach ($assignments as $assignment) {
         <main class="teacher-main">
             <header class="teacher-header">
                 <div>
-                    <span class="teacher-eyebrow">TEACHER PORTAL</span>
+                    <nav class="portal-page-breadcrumb" aria-label="Breadcrumb">
+                        <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Clinic Pass Dashboard</span>
+                    </nav>
                     <h1>Clinic Pass Dashboard</h1>
                     <p>See clinic passes for your assigned students and confirm when they return to class.</p>
                 </div>
-                <div class="teacher-profile">
-                    <span class="teacher-avatar" aria-hidden="true"><?= e(mb_substr($teacherName, 0, 1)) ?></span>
-                    <span>
-                        <strong><?= e($teacherName) ?></strong>
-                        <small>Teacher</small>
-                    </span>
-                </div>
+                <?php $portalHeaderRole = 'teacher'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
             </header>
 
             <section class="teacher-content">
@@ -423,7 +534,26 @@ foreach ($assignments as $assignment) {
                         <?php endif; ?>
                     </section>
 
-                    <section class="teacher-records-panel">
+                    <section class="teacher-records-panel teacher-dashboard-chart-panel"
+                        aria-labelledby="teacher-activity-chart-title">
+                        <div class="teacher-panel-heading">
+                            <div>
+                                <h2 id="teacher-activity-chart-title">Clinic pass activity</h2>
+                                <p>Counts for assigned course/year records, limited to your enabled permissions.</p>
+                            </div>
+                        </div>
+                        <div class="teacher-dashboard-chart-frame">
+                            <canvas id="teacher-activity-chart" role="img"
+                                aria-label="Horizontal bar chart of authorized clinic passes, authorization status, pass reviews, and return confirmations"></canvas>
+                            <p class="teacher-dashboard-chart-empty" hidden>No authorized clinic pass activity is available to chart.</p>
+                        </div>
+                    </section>
+                    <script id="teacher-dashboard-chart-data" type="application/json"><?= json_encode(
+                        $teacherChartData,
+                        JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT
+                    ) ?></script>
+
+                    <section class="teacher-records-panel" id="teacher-records">
                         <div class="teacher-panel-heading">
                             <div>
                                 <h2>Recent clinic passes</h2>
@@ -558,6 +688,7 @@ foreach ($assignments as $assignment) {
             </section>
         </main>
     </div>
+<script src="../../js/site-interactions.js" defer></script>
 </body>
 
 </html>

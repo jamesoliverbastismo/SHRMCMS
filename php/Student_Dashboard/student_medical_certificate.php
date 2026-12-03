@@ -1,9 +1,11 @@
 <?php
 session_start();
 require_once __DIR__ . '/student_helper.php';
+require_once __DIR__ . '/student_profile_photo.php';
 requireStudentSession();
 
 require_once __DIR__ . '/../db.php';
+require_once __DIR__ . '/../rbac_audit.php';
 $conn->set_charset('utf8mb4');
 
 function postedString(string $key): string
@@ -37,6 +39,9 @@ $student = findLinkedStudent(
     $studentIdNo,
     $sessionEmail,
     'id, student_id_no, fullname, course_year, age, gender, contact, email'
+);
+$profilePhotoUrl = studentProfilePhotoUrl(
+    $student ? (string)$student['student_id_no'] : ''
 );
 $requests = [];
 $message = trim(is_string($_GET['message'] ?? null) ? $_GET['message'] : '');
@@ -148,7 +153,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $student) {
             $requestAge = (int)$age;
             $email = $form['email'] === '' ? null : $form['email'];
 
+            $historyTransactionStarted = false;
             try {
+                rbacEnsureClinicalHistoryTable($conn);
+                $conn->begin_transaction();
+                $historyTransactionStarted = true;
                 $stmt = $conn->prepare(
                     'INSERT INTO med_cert_requests (
                         student_id, student_id_no, purpose, status,
@@ -186,6 +195,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $student) {
                 );
                 $stmt->execute();
                 $stmt->close();
+                $requestId = (int)$conn->insert_id;
+                $afterData = rbacFetchClinicalRecordSnapshot($conn, 'med_cert_requests', $requestId);
+                if (!$afterData || !rbacLogClinicalHistory(
+                    $conn,
+                    'Medical Certificate Request',
+                    (string)$requestId,
+                    'create',
+                    null,
+                    $afterData
+                )) {
+                    throw new RuntimeException('Unable to record medical certificate request history.');
+                }
+                $conn->commit();
+                $historyTransactionStarted = false;
 
                 // Rotate CSRF token after successful request
                 $_SESSION['medical_certificate_csrf'] = bin2hex(random_bytes(32));
@@ -193,7 +216,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $student) {
                 redirectCertificateRequest(
                     'Your request was submitted. Clinic staff will review your information and complete the physical examination when you visit.'
                 );
-            } catch (mysqli_sql_exception $exception) {
+            } catch (mysqli_sql_exception | RuntimeException $exception) {
+                if ($historyTransactionStarted) {
+                    $conn->rollback();
+                }
                 error_log('Student medical certificate request failed: ' . $exception->getMessage());
                 $message = 'The request could not be saved. Please try again or contact the clinic.';
                 $messageType = 'error';
@@ -230,8 +256,13 @@ if ($student) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Medical Certificate | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261114-icons">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
     <link rel="stylesheet" href="../../css/Student/student-medical-certificate.css">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
+    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
+    <script src="../../js/sweetalert-confirm.js" defer></script>
+<?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 <body class="student-dashboard-body">
 <div class="student-layout">
@@ -252,6 +283,7 @@ if ($student) {
             <a href="student_profile.php" class="student-nav-link"><span class="nav-icon"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span><span>My Profile</span></a>
         </nav>
         <div class="student-sidebar-bottom">
+            <?php require __DIR__ . '/sidebar-profile.php'; ?>
             <a href="../logout.php" class="student-nav-link student-logout" onclick="return confirm('Log out?');"><span class="nav-icon"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"></span><span>Log Out</span></a>
         </div>
     </aside>
@@ -259,13 +291,13 @@ if ($student) {
     <main class="student-main">
         <header class="student-header no-print">
             <div class="student-header-title">
+                <nav class="portal-page-breadcrumb" aria-label="Breadcrumb">
+                    <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Medical Certificate</span>
+                </nav>
                 <h1>Medical Certificate</h1>
                 <p>Submit your health history, visit the clinic for examination, then print your approved certificate.</p>
             </div>
-            <div class="student-profile">
-                <div class="student-avatar"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></div>
-                <div class="student-profile-info"><strong><?= e($username) ?></strong><span>Student</span></div>
-            </div>
+            <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
         </header>
 
         <section class="student-content student-medical-content">
@@ -437,6 +469,7 @@ if ($student) {
         </section>
     </main>
 </div>
+<script src="../../js/site-interactions.js" defer></script>
 </body>
 </html>
 <?php $conn->close(); ?>
