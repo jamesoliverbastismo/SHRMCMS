@@ -40,6 +40,17 @@ function rbacSessionTarget(): string
 
 function rbacEnsureTeacherReturnSchema(mysqli $conn): void
 {
+    $teacherTable = 'staff';
+    $tableType = $conn->prepare(
+        'SELECT TABLE_TYPE FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'staff\' LIMIT 1'
+    );
+    $tableType->execute();
+    if ($tableType->get_result()->fetch_column() === 'VIEW') {
+        $teacherTable = 'users';
+    }
+    $tableType->close();
+
     $conn->query(
         'CREATE TABLE IF NOT EXISTS teacher_course_assignments (
             id INT NOT NULL AUTO_INCREMENT,
@@ -53,7 +64,7 @@ function rbacEnsureTeacherReturnSchema(mysqli $conn): void
             created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY (id),
             UNIQUE KEY uq_teacher_course (teacher_id, course_year),
-            CONSTRAINT fk_tca_teacher FOREIGN KEY (teacher_id) REFERENCES staff(id) ON DELETE CASCADE
+            CONSTRAINT fk_tca_teacher FOREIGN KEY (teacher_id) REFERENCES ' . $teacherTable . '(id) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
 

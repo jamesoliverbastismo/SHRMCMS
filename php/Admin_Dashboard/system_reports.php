@@ -126,7 +126,7 @@ $generatedAt = date('F d, Y h:i A');
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
-    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
+    <script src="../../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
     <script src="../../node_modules/chart.js/dist/chart.umd.min.js" defer></script>
     <script src="../../js/system-report-charts.js" defer></script>
 <?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>

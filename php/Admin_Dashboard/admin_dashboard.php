@@ -291,6 +291,14 @@ try {
     });
     $recentActivity = array_slice($recentActivity, 0, 10);
 
+    $staffTableType = $conn->prepare(
+        'SELECT TABLE_TYPE FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'staff\' LIMIT 1'
+    );
+    $staffTableType->execute();
+    $unifiedRoleStorage = $staffTableType->get_result()->fetch_column() === 'VIEW';
+    $staffTableType->close();
+
     $teacherAccountResult = $conn->query(
         'SELECT id, teacher_id_no, fullname, email, password
          FROM teachers
@@ -300,7 +308,10 @@ try {
         $teacherEmail = trim((string)($teacherAccount['email'] ?? ''));
         $teacherName = (string)$teacherAccount['fullname'];
 
-        $mirrorLookup = $conn->prepare(
+        if ($unifiedRoleStorage) {
+            $staffId = (int)$teacherAccount['id'];
+        } else {
+            $mirrorLookup = $conn->prepare(
             'SELECT id FROM staff
              WHERE LOWER(TRIM(role)) = \'teacher\'
                AND (
@@ -308,48 +319,49 @@ try {
                     OR LOWER(TRIM(fullname)) = LOWER(TRIM(?))
                )
              LIMIT 1'
-        );
-        $mirrorLookup->bind_param('sss', $teacherEmail, $teacherEmail, $teacherName);
-        $mirrorLookup->execute();
-        $mirrorRow = $mirrorLookup->get_result()->fetch_assoc();
-        $mirrorLookup->close();
-        $staffId = (int)($mirrorRow['id'] ?? 0);
+            );
+            $mirrorLookup->bind_param('sss', $teacherEmail, $teacherEmail, $teacherName);
+            $mirrorLookup->execute();
+            $mirrorRow = $mirrorLookup->get_result()->fetch_assoc();
+            $mirrorLookup->close();
+            $staffId = (int)($mirrorRow['id'] ?? 0);
 
-        if ($staffId < 1) {
-            $staffIdNo = 'TEACHER-' . str_pad((string)$teacherAccount['id'], 4, '0', STR_PAD_LEFT);
-            $mirrorInsert = $conn->prepare(
-                "INSERT INTO staff
-                 (staff_id_no, password, fullname, role, email)
-                 VALUES (?, ?, ?, 'Teacher', ?)"
-            );
-            $mirrorInsert->bind_param(
-                'ssss',
-                $staffIdNo,
-                $teacherAccount['password'],
-                $teacherName,
-                $teacherEmail
-            );
-            $mirrorInsert->execute();
-            $staffId = (int)$mirrorInsert->insert_id;
-            $mirrorInsert->close();
-        } else {
-            $mirrorUpdate = $conn->prepare(
-                "UPDATE staff
-                 SET staff_id_no = COALESCE(NULLIF(staff_id_no, ''), ?),
-                     fullname = ?, role = 'Teacher', email = ?, password = ?
-                 WHERE id = ?"
-            );
-            $staffIdNo = 'TEACHER-' . str_pad((string)$teacherAccount['id'], 4, '0', STR_PAD_LEFT);
-            $mirrorUpdate->bind_param(
-                'ssssi',
-                $staffIdNo,
-                $teacherName,
-                $teacherEmail,
-                $teacherAccount['password'],
-                $staffId
-            );
-            $mirrorUpdate->execute();
-            $mirrorUpdate->close();
+            if ($staffId < 1) {
+                $staffIdNo = 'TEACHER-' . str_pad((string)$teacherAccount['id'], 4, '0', STR_PAD_LEFT);
+                $mirrorInsert = $conn->prepare(
+                    "INSERT INTO staff
+                     (staff_id_no, password, fullname, role, email)
+                     VALUES (?, ?, ?, 'Teacher', ?)"
+                );
+                $mirrorInsert->bind_param(
+                    'ssss',
+                    $staffIdNo,
+                    $teacherAccount['password'],
+                    $teacherName,
+                    $teacherEmail
+                );
+                $mirrorInsert->execute();
+                $staffId = (int)$mirrorInsert->insert_id;
+                $mirrorInsert->close();
+            } else {
+                $mirrorUpdate = $conn->prepare(
+                    "UPDATE staff
+                     SET staff_id_no = COALESCE(NULLIF(staff_id_no, ''), ?),
+                         fullname = ?, role = 'Teacher', email = ?, password = ?
+                     WHERE id = ?"
+                );
+                $staffIdNo = 'TEACHER-' . str_pad((string)$teacherAccount['id'], 4, '0', STR_PAD_LEFT);
+                $mirrorUpdate->bind_param(
+                    'ssssi',
+                    $staffIdNo,
+                    $teacherName,
+                    $teacherEmail,
+                    $teacherAccount['password'],
+                    $staffId
+                );
+                $mirrorUpdate->execute();
+                $mirrorUpdate->close();
+            }
         }
 
         $teachers[] = [
@@ -489,7 +501,7 @@ try {
     <link rel="stylesheet" href="../../css/Admin/admin-cards.css?v=20261201-sidebar-states">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/chart.js/dist/chart.umd.min.js" defer></script>
-    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
+    <script src="../../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
     <script src="../../js/admin-dashboard-charts.js?v=20261201-dashboard-theme" defer></script>
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>

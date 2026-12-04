@@ -46,7 +46,13 @@ if (
         $photoFile = $_FILES['profile_photo'] ?? [];
         if (
             is_array($photoFile) &&
-            saveStudentProfilePhoto($photoFile, (string)$student['student_id_no'], $uploadError)
+            saveStudentProfilePhoto(
+                $conn,
+                $photoFile,
+                $userId,
+                (string)$student['student_id_no'],
+                $uploadError
+            )
         ) {
             header('Location: student_profile.php?message=' . urlencode('Profile photo updated successfully.'));
             exit();
@@ -59,6 +65,8 @@ if (
 }
 
 $profilePhotoUrl = studentProfilePhotoUrl(
+    $conn,
+    $userId,
     $student ? (string)$student['student_id_no'] : ''
 );
 ?>
@@ -69,8 +77,8 @@ $profilePhotoUrl = studentProfilePhotoUrl(
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Profile | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
-    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261204-student-info-grid-v2">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261204-profile-header-text-only">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
@@ -135,7 +143,6 @@ $profilePhotoUrl = studentProfilePhotoUrl(
                         <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">My Profile</span>
                     </nav>
                     <h1>My Profile</h1>
-                    <p>View your personal student information and account details.</p>
                 </div>
 
                 <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
@@ -174,64 +181,65 @@ $profilePhotoUrl = studentProfilePhotoUrl(
                     </section>
                 <?php endif; ?>
 
-                <section class="student-panel">
-                    <div class="student-panel-heading">
-                        <div>
-                            <h2>Student Profile Information</h2>
-                            <p>Your official records stored in the clinic management system.</p>
+                <section class="student-profile-information">
+                    <div class="student-profile-information-content">
+                        <div class="student-profile-information-heading">
+                            <div>
+                                <h2>Student Profile Information</h2>
+                                <p>Your official records stored in the clinic management system.</p>
+                            </div>
                         </div>
-                        <span class="student-details-symbol" style="font-size: 2rem;"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span>
+
+                        <?php if ($student): ?>
+                            <div class="student-details-grid">
+                                <div class="student-detail">
+                                    <span>Student ID Number</span>
+                                    <strong><?= e($student['student_id_no']) ?></strong>
+                                </div>
+
+                                <div class="student-detail">
+                                    <span>Full Name</span>
+                                    <strong><?= e($student['fullname']) ?></strong>
+                                </div>
+
+                                <div class="student-detail">
+                                    <span>Email Address</span>
+                                    <strong><?= e($student['email'] ?: 'Not provided') ?></strong>
+                                </div>
+
+                                <div class="student-detail">
+                                    <span>Age</span>
+                                    <strong><?= $student['age'] !== null && $student['age'] !== '' ? e($student['age']) : 'Not provided' ?></strong>
+                                </div>
+
+                                <div class="student-detail">
+                                    <span>Gender</span>
+                                    <strong><?= e($student['gender'] ?: 'Not provided') ?></strong>
+                                </div>
+
+                                <div class="student-detail">
+                                    <span>Course / Year / Grade</span>
+                                    <strong><?= e($student['course_year'] ?: 'Not provided') ?></strong>
+                                </div>
+
+                                <div class="student-detail">
+                                    <span>Contact Number</span>
+                                    <strong><?= e($student['contact'] ?: 'Not provided') ?></strong>
+                                </div>
+
+                                <div class="student-detail">
+                                    <span>Record Registered</span>
+                                    <strong><?= !empty($student['created_at']) ? e(date('M d, Y', strtotime($student['created_at']))) : '—' ?></strong>
+                                </div>
+                            </div>
+                        <?php else: ?>
+                            <div class="student-empty" style="padding: 40px; text-align: center;">
+                                <span class="student-empty-icon" style="font-size: 3rem;"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span>
+                                <strong>Student profile not found</strong>
+                                <p>Your user account is not yet linked to a student record. Please contact the clinic administrator.</p>
+                            </div>
+                        <?php endif; ?>
                     </div>
-
-                    <?php if ($student): ?>
-                        <div class="student-details-grid" style="margin-top: 20px;">
-                            <div class="student-detail">
-                                <span>Student ID Number</span>
-                                <strong><?= e($student['student_id_no']) ?></strong>
-                            </div>
-
-                            <div class="student-detail">
-                                <span>Full Name</span>
-                                <strong><?= e($student['fullname']) ?></strong>
-                            </div>
-
-                            <div class="student-detail">
-                                <span>Email Address</span>
-                                <strong><?= e($student['email'] ?: 'Not provided') ?></strong>
-                            </div>
-
-                            <div class="student-detail">
-                                <span>Age</span>
-                                <strong><?= $student['age'] !== null && $student['age'] !== '' ? e($student['age']) : 'Not provided' ?></strong>
-                            </div>
-
-                            <div class="student-detail">
-                                <span>Gender</span>
-                                <strong><?= e($student['gender'] ?: 'Not provided') ?></strong>
-                            </div>
-
-                            <div class="student-detail">
-                                <span>Course / Year / Grade</span>
-                                <strong><?= e($student['course_year'] ?: 'Not provided') ?></strong>
-                            </div>
-
-                            <div class="student-detail">
-                                <span>Contact Number</span>
-                                <strong><?= e($student['contact'] ?: 'Not provided') ?></strong>
-                            </div>
-
-                            <div class="student-detail">
-                                <span>Record Registered</span>
-                                <strong><?= !empty($student['created_at']) ? e(date('M d, Y', strtotime($student['created_at']))) : '—' ?></strong>
-                            </div>
-                        </div>
-                    <?php else: ?>
-                        <div class="student-empty" style="padding: 40px; text-align: center;">
-                            <span class="student-empty-icon" style="font-size: 3rem;"><img class="ui-icon" src="../../image/icon-profile.svg" alt="" aria-hidden="true"></span>
-                            <strong>Student profile not found</strong>
-                            <p>Your user account is not yet linked to a student record. Please contact the clinic administrator.</p>
-                        </div>
-                    <?php endif; ?>
                 </section>
 
             </section>

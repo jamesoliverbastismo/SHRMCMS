@@ -53,7 +53,7 @@
 
     const colors = ['#2878b8', '#f0a35e', '#159e9a', '#7b8be8', '#53a67c', '#9c77c8', '#36a3a0'];
 
-    new Chart(canvas, {
+    const chart = new Chart(canvas, {
         type: 'bar',
         data: {
             labels: data.labels,
@@ -91,5 +91,20 @@
                 },
             },
         },
+    });
+
+    const applyTheme = (isDark) => {
+        const textColor = isDark ? '#a4b4c2' : '#718096';
+        const gridColor = isDark ? '#294257' : '#edf2f7';
+        chart.options.scales.x.ticks.color = textColor;
+        chart.options.scales.x.grid.color = gridColor;
+        chart.options.scales.y.ticks.color = textColor;
+        chart.options.scales.y.grid.color = gridColor;
+        chart.update();
+    };
+
+    applyTheme(document.body.classList.contains('shrcms-theme-dark'));
+    document.addEventListener('shrcms-theme-change', (event) => {
+        applyTheme(event.detail.dark);
     });
 })();

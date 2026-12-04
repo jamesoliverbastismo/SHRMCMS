@@ -88,9 +88,9 @@ $profilePhotoUrl = staffProfilePhotoUrl();
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Profile | SHRCMS</title>
     <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261203-staff-profile-page-offset">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
-    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
+    <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261203-staff-profile-header-inset">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
     <script src="../../js/staff-dashboard.js?v=20261201-staff-header-controls" defer></script>

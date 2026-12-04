@@ -1,3 +1,5 @@
+@import url("../Shared/role-dark-theme.css?v=20261203-unified-dark-2");
+
 :root {
     --teacher-navy: #0a2b5b;
     --teacher-blue: #1d63c8;

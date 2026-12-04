@@ -19,6 +19,21 @@ require_once __DIR__ . '/admin_profile_photo.php';
 rbacRequireRole(['Administrator'], '../login.php');
 $conn->set_charset('utf8mb4');
 
+function tableStorageType(mysqli $conn, string $table): ?string
+{
+    $stmt = $conn->prepare(
+        'SELECT TABLE_TYPE FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1'
+    );
+    $stmt->bind_param('s', $table);
+    $stmt->execute();
+    $type = $stmt->get_result()->fetch_column();
+    $stmt->close();
+    return is_string($type) ? $type : null;
+}
+
+$unifiedRoleStorage = tableStorageType($conn, 'staff') === 'VIEW';
+
 if (!isset($_SESSION['user_role']) || $_SESSION['user_role'] !== 'Administrator') {
     http_response_code(403);
     exit('Access denied. Only administrators can manage staff.');
@@ -131,7 +146,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $staffIdNo = 'STAFF-' . str_pad((string)$id, 4, '0', STR_PAD_LEFT);
                     $hashedPassword = $password !== '' ? password_hash($password, PASSWORD_DEFAULT) : null;
 
-                    if ($hashedPassword !== null && $uploadedDoc !== null) {
+                    if ($unifiedRoleStorage) {
+                        $stmt = $conn->prepare(
+                            "UPDATE users
+                             SET name = ?, role = ?, email = ?,
+                                 id_document = COALESCE(?, id_document),
+                                 staff_id_no = COALESCE(NULLIF(staff_id_no, ''), ?),
+                                 password = COALESCE(?, password)
+                             WHERE id = ? AND LOWER(role) = 'staff'"
+                        );
+                        $stmt->bind_param(
+                            'ssssssi',
+                            $fullname,
+                            $role,
+                            $email,
+                            $uploadedDoc,
+                            $staffIdNo,
+                            $hashedPassword,
+                            $id
+                        );
+                    } elseif ($hashedPassword !== null && $uploadedDoc !== null) {
                         $stmt = $conn->prepare(
                             "UPDATE staff
                              SET fullname = ?, role = ?, email = ?, id_document = ?,
@@ -180,26 +214,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     $conn->begin_transaction();
                     try {
-                        $stmt = $conn->prepare(
-                            'INSERT INTO staff (fullname, role, email, id_document, password)
-                             VALUES (?, ?, ?, ?, ?)'
-                        );
-                        $stmt->bind_param('sssss', $fullname, $role, $email, $uploadedDoc, $hashedPassword);
-
-                        if (!$stmt->execute()) {
-                            throw new mysqli_sql_exception($stmt->error);
+                        if ($unifiedRoleStorage) {
+                            $status = 'Active';
+                            $stmt = $conn->prepare(
+                                'INSERT INTO users (name, role, email, password, status, id_document)
+                                 VALUES (?, ?, ?, ?, ?, ?)'
+                            );
+                            $stmt->bind_param(
+                                'ssssss',
+                                $fullname,
+                                $role,
+                                $email,
+                                $hashedPassword,
+                                $status,
+                                $uploadedDoc
+                            );
+                            if (!$stmt->execute()) {
+                                throw new mysqli_sql_exception($stmt->error);
+                            }
+                            $newStaffId = (int)$conn->insert_id;
+                            $staffIdNo = 'STAFF-' . str_pad((string)$newStaffId, 4, '0', STR_PAD_LEFT);
+                            $idStmt = $conn->prepare('UPDATE users SET staff_id_no = ? WHERE id = ?');
+                            $idStmt->bind_param('si', $staffIdNo, $newStaffId);
+                            if (!$idStmt->execute()) {
+                                throw new mysqli_sql_exception($idStmt->error);
+                            }
+                            $idStmt->close();
+                        } else {
+                            $stmt = $conn->prepare(
+                                'INSERT INTO staff (fullname, role, email, id_document, password)
+                                 VALUES (?, ?, ?, ?, ?)'
+                            );
+                            $stmt->bind_param('sssss', $fullname, $role, $email, $uploadedDoc, $hashedPassword);
+                            if (!$stmt->execute()) {
+                                throw new mysqli_sql_exception($stmt->error);
+                            }
+                            $newStaffId = (int)$conn->insert_id;
+                            $staffIdNo = 'STAFF-' . str_pad((string)$newStaffId, 4, '0', STR_PAD_LEFT);
+                            $idStmt = $conn->prepare('UPDATE staff SET staff_id_no = ? WHERE id = ?');
+                            $idStmt->bind_param('si', $staffIdNo, $newStaffId);
+                            if (!$idStmt->execute()) {
+                                throw new mysqli_sql_exception($idStmt->error);
+                            }
+                            $idStmt->close();
                         }
 
-                        $newStaffId = (int)$conn->insert_id;
-                        $staffIdNo = 'STAFF-' . str_pad((string)$newStaffId, 4, '0', STR_PAD_LEFT);
-
-                        $idStmt = $conn->prepare('UPDATE staff SET staff_id_no = ? WHERE id = ?');
-                        $idStmt->bind_param('si', $staffIdNo, $newStaffId);
-                        if (!$idStmt->execute()) {
-                            throw new mysqli_sql_exception($idStmt->error);
-                        }
-
-                        $idStmt->close();
                         $stmt->close();
                         $conn->commit();
 
@@ -219,11 +278,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!$id || $id < 1) {
                 $error_msg = 'Invalid staff record.';
             } else {
-                $stmt = $conn->prepare("DELETE FROM staff WHERE id = ? AND LOWER(TRIM(role)) <> 'teacher'");
+                $stmt = $unifiedRoleStorage
+                    ? $conn->prepare("UPDATE users SET status = 'Inactive' WHERE id = ? AND LOWER(role) = 'staff'")
+                    : $conn->prepare("DELETE FROM staff WHERE id = ? AND LOWER(TRIM(role)) <> 'teacher'");
                 $stmt->bind_param('i', $id);
 
-                if ($stmt->execute() && $stmt->affected_rows > 0) {
-                    $success_html = 'Staff member deleted successfully.';
+                if ($stmt->execute() && ($stmt->affected_rows > 0 || $unifiedRoleStorage)) {
+                    $success_html = $unifiedRoleStorage
+                        ? 'Staff account deactivated.'
+                        : 'Staff member deleted successfully.';
                 } else {
                     $error_msg = 'Staff record was not found or could not be deleted.';
                 }
@@ -294,7 +357,7 @@ $teacher_result = $conn->query(
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
-    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
+    <script src="../../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
 <?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
@@ -509,11 +572,11 @@ $teacher_result = $conn->query(
                                                     href="staff_management.php?edit=<?= (int)$staff['id'] ?>#staff-form">Edit</a>
 
                                                 <form method="POST" action="staff_management.php"
-                                                    onsubmit="return confirm('Delete this staff member? This cannot be undone.');">
+                                                    onsubmit="return confirm('<?= $unifiedRoleStorage ? 'Deactivate this staff account? Its records will be retained.' : 'Delete this staff member? This cannot be undone.' ?>');">
                                                     <input type="hidden" name="csrf_token" value="<?= e($_SESSION['csrf_token']) ?>">
                                                     <input type="hidden" name="action" value="delete">
                                                     <input type="hidden" name="id" value="<?= (int)$staff['id'] ?>">
-                                                    <button type="submit" class="staff-delete-btn">Delete</button>
+                                                    <button type="submit" class="staff-delete-btn"><?= $unifiedRoleStorage ? 'Deactivate' : 'Delete' ?></button>
                                                 </form>
                                             </div>
                                         </td>

@@ -39,6 +39,24 @@ function e($value): string
     return htmlspecialchars((string)($value ?? ''), ENT_QUOTES, 'UTF-8');
 }
 
+function hasUnifiedRoleColumns(mysqli $conn): bool
+{
+    $result = $conn->query('SHOW COLUMNS FROM users');
+    if (!$result) {
+        return false;
+    }
+    $columns = [];
+    while ($row = $result->fetch_assoc()) {
+        $columns[$row['Field']] = true;
+    }
+    $result->free();
+    return isset(
+        $columns['staff_id_no'],
+        $columns['teacher_id_no'],
+        $columns['parent_id_no']
+    );
+}
+
 $error = '';
 $success = '';
 
@@ -66,48 +84,69 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $recipientName = (string)($row['username'] ?? '');
         }
 
-        // Check teacher accounts before staff because their IDs use a separate table.
+        // All non-administrator role accounts use a single users row.
         if (!$userId) {
-            $stmt = $conn->prepare('SELECT id, email, fullname FROM teachers WHERE teacher_id_no = ? LIMIT 1');
-            $stmt->bind_param('s', $schoolId);
-            $stmt->execute();
-            $row = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-            if ($row) {
-                $userId = (int)$row['id'];
-                $userType = 'teacher';
-                $recipientEmail = trim((string)($row['email'] ?? ''));
-                $recipientName = (string)($row['fullname'] ?? '');
-            }
-        }
-
-        // Check staff accounts.
-        if (!$userId) {
-            $stmt = $conn->prepare('SELECT id, email, fullname FROM staff WHERE staff_id_no = ? LIMIT 1');
-            $stmt->bind_param('s', $schoolId);
-            $stmt->execute();
-            $row = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-            if ($row) {
-                $userId = (int)$row['id'];
-                $userType = 'staff';
-                $recipientEmail = trim((string)($row['email'] ?? ''));
-                $recipientName = (string)($row['fullname'] ?? '');
-            }
-        }
-
-        // Check student / user
-        if (!$userId) {
-            $stmt = $conn->prepare('SELECT id, email, name FROM users WHERE student_id_no = ? LIMIT 1');
-            $stmt->bind_param('s', $schoolId);
-            $stmt->execute();
-            $row = $stmt->get_result()->fetch_assoc();
-            $stmt->close();
-            if ($row) {
-                $userId = (int)$row['id'];
-                $userType = 'user';
-                $recipientEmail = trim((string)($row['email'] ?? ''));
-                $recipientName = (string)($row['name'] ?? '');
+            if (hasUnifiedRoleColumns($conn)) {
+                $stmt = $conn->prepare(
+                    "SELECT id, COALESCE(NULLIF(email, ''), student_contact_email) AS email, name
+                     FROM users
+                     WHERE student_id_no = ? OR staff_id_no = ? OR teacher_id_no = ?
+                        OR parent_id_no = ?
+                        OR (LOWER(role) = 'parent' AND email = ?)
+                     LIMIT 2"
+                );
+                $stmt->bind_param('sssss', $schoolId, $schoolId, $schoolId, $schoolId, $schoolId);
+                $stmt->execute();
+                $result = $stmt->get_result();
+                $row = $result->num_rows === 1 ? $result->fetch_assoc() : null;
+                if ($result->num_rows > 1) {
+                    error_log('Password reset requested with an ambiguous role login ID.');
+                }
+                $stmt->close();
+                if ($row) {
+                    $userId = (int)$row['id'];
+                    $userType = 'user';
+                    $recipientEmail = trim((string)($row['email'] ?? ''));
+                    $recipientName = (string)($row['name'] ?? '');
+                }
+            } else {
+                $stmt = $conn->prepare('SELECT id, email, fullname FROM teachers WHERE teacher_id_no = ? LIMIT 1');
+                $stmt->bind_param('s', $schoolId);
+                $stmt->execute();
+                $row = $stmt->get_result()->fetch_assoc();
+                $stmt->close();
+                if ($row) {
+                    $userId = (int)$row['id'];
+                    $userType = 'teacher';
+                    $recipientEmail = trim((string)($row['email'] ?? ''));
+                    $recipientName = (string)($row['fullname'] ?? '');
+                }
+                if (!$userId) {
+                    $stmt = $conn->prepare('SELECT id, email, fullname FROM staff WHERE staff_id_no = ? LIMIT 1');
+                    $stmt->bind_param('s', $schoolId);
+                    $stmt->execute();
+                    $row = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
+                    if ($row) {
+                        $userId = (int)$row['id'];
+                        $userType = 'staff';
+                        $recipientEmail = trim((string)($row['email'] ?? ''));
+                        $recipientName = (string)($row['fullname'] ?? '');
+                    }
+                }
+                if (!$userId) {
+                    $stmt = $conn->prepare('SELECT id, email, name FROM users WHERE student_id_no = ? LIMIT 1');
+                    $stmt->bind_param('s', $schoolId);
+                    $stmt->execute();
+                    $row = $stmt->get_result()->fetch_assoc();
+                    $stmt->close();
+                    if ($row) {
+                        $userId = (int)$row['id'];
+                        $userType = 'user';
+                        $recipientEmail = trim((string)($row['email'] ?? ''));
+                        $recipientName = (string)($row['name'] ?? '');
+                    }
+                }
             }
         }
 
@@ -127,13 +166,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             // Create new reset token (valid for 1 hour)
             $token = bin2hex(random_bytes(32));
             $tokenHash = hash('sha256', $token);
-            $expiresAt = date('Y-m-d H:i:s', strtotime('+1 hour'));
 
             $stmt = $conn->prepare(
                 'INSERT INTO password_resets (user_type, user_id, token_hash, expires_at)
-                 VALUES (?, ?, ?, ?)'
+                 VALUES (?, ?, ?, DATE_ADD(NOW(), INTERVAL 1 HOUR))'
             );
-            $stmt->bind_param('siss', $userType, $userId, $tokenHash, $expiresAt);
+            $stmt->bind_param('sis', $userType, $userId, $tokenHash);
             $stmt->execute();
             $resetId = (int)$conn->insert_id;
             $stmt->close();
@@ -182,7 +220,7 @@ sendSecurityHeaders();
                 <img src="../image/logo2.png" alt="SHRCMS logo">
             </div>
             <h2 id="reset-title">Forgot Password</h2>
-            <p class="login-subtitle">Enter your School ID, Staff ID, or Teacher ID</p>
+            <p class="login-subtitle">Enter your School ID, Staff ID, Teacher ID, or parent email</p>
 
             <?php if ($error !== ''): ?>
                 <div class="login-error" role="alert"><?= e($error) ?></div>
@@ -201,8 +239,8 @@ sendSecurityHeaders();
                         required
                         maxlength="50"
                         autocomplete="username"
-                        aria-label="School ID, Staff ID, or Teacher ID"
-                        placeholder="Enter your ID"
+                        aria-label="School ID, Staff ID, Teacher ID, or parent email"
+                        placeholder="Enter your ID or email"
                         value="<?= e($_POST['school_id'] ?? '') ?>">
                 </div>
 
@@ -212,5 +250,6 @@ sendSecurityHeaders();
             </form>
         </section>
     </main>
+    <script src="../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
 </body>
 </html>

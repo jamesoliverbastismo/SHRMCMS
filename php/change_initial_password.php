@@ -4,7 +4,8 @@ session_start();
 $accountType = $_SESSION['auth_account_type'] ?? '';
 $accountId = (int)($_SESSION['auth_account_id'] ?? 0);
 $role = $_SESSION['user_role'] ?? '';
-$validAccountRole = ($accountType === 'student' && $role === 'Student') ||
+$validAccountRole = ($accountType === 'user' && in_array($role, ['Student', 'Staff', 'Teacher', 'Parent'], true)) ||
+    ($accountType === 'student' && $role === 'Student') ||
     ($accountType === 'staff' && in_array($role, ['Staff', 'Teacher'], true)) ||
     ($accountType === 'teacher' && $role === 'Teacher');
 
@@ -35,10 +36,12 @@ $successTarget = $role === 'Student'
 
 try {
     $requiredStmt = $conn->prepare(
-        'SELECT 1 FROM initial_password_changes
-         WHERE account_type = ? AND account_id = ? LIMIT 1'
+            "SELECT 1 FROM initial_password_changes
+             WHERE account_id = ? AND account_type IN (?, 'user')
+             LIMIT 1"
     );
-    $requiredStmt->bind_param('si', $accountType, $accountId);
+        $legacyAccountType = $role === 'Student' ? 'student' : 'staff';
+        $requiredStmt->bind_param('is', $accountId, $legacyAccountType);
     $requiredStmt->execute();
     $mustChange = $requiredStmt->get_result()->num_rows > 0;
     $requiredStmt->close();
@@ -68,7 +71,7 @@ try {
         } elseif ($newPassword !== $confirmPassword) {
             $errorMessage = 'The new passwords do not match.';
         } else {
-            if ($accountType === 'student') {
+            if ($accountType === 'user' || $accountType === 'student') {
                 $currentStmt = $conn->prepare(
                     'SELECT password FROM users WHERE id = ? LIMIT 1'
                 );
@@ -95,21 +98,13 @@ try {
                 try {
                     $conn->begin_transaction();
 
-                    if ($accountType === 'student') {
+                    if ($accountType === 'user' || $accountType === 'student') {
                         $updateStmt = $conn->prepare(
                             'UPDATE users SET password = ? WHERE id = ?'
                         );
                         $updateStmt->bind_param('si', $newPasswordHash, $accountId);
                         $updateStmt->execute();
                         $updateStmt->close();
-
-                        $studentStmt = $conn->prepare(
-                            'UPDATE students SET password = ?
-                             WHERE user_id = ?'
-                        );
-                        $studentStmt->bind_param('si', $newPasswordHash, $accountId);
-                        $studentStmt->execute();
-                        $studentStmt->close();
                     } else {
                         $updateStmt = $conn->prepare(
                             'UPDATE staff SET password = ? WHERE id = ?'
@@ -121,9 +116,9 @@ try {
 
                     $removeFlagStmt = $conn->prepare(
                         'DELETE FROM initial_password_changes
-                         WHERE account_type = ? AND account_id = ?'
+                         WHERE account_id = ? AND account_type IN (?, \'user\')'
                     );
-                    $removeFlagStmt->bind_param('si', $accountType, $accountId);
+                    $removeFlagStmt->bind_param('is', $accountId, $legacyAccountType);
                     $removeFlagStmt->execute();
                     $removedFlag = $removeFlagStmt->affected_rows === 1;
                     $removeFlagStmt->close();
@@ -187,6 +182,7 @@ try {
             <button type="submit">Save new password</button>
         </form>
     </main>
+    <script src="../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
 </body>
 
 </html>

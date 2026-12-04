@@ -21,6 +21,8 @@ $student = findLinkedStudent(
     'id, student_id_no, fullname'
 );
 $profilePhotoUrl = studentProfilePhotoUrl(
+    $conn,
+    $userId,
     $student ? (string)$student['student_id_no'] : ''
 );
 $visits = [];
@@ -59,8 +61,8 @@ if ($student) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Clinic Visit History | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
-    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261204-student-table-heading-restored">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261204-student-reference-heading-plain">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
@@ -126,15 +128,14 @@ if ($student) {
                         <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Visit History</span>
                     </nav>
                     <h1>Clinic Visit History</h1>
-                    <p>View all your recorded clinic visits and consultations.</p>
                 </div>
 
                 <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
             </header>
 
             <section class="student-content">
-                <section class="student-panel">
-                    <div class="student-panel-heading">
+                <section class="student-panel student-panel-reference">
+                    <div class="student-reference-heading">
                         <div>
                             <h2>Visit Logs</h2>
                             <p>Search and review your past clinic consultations.</p>

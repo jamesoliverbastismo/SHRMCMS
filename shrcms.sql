@@ -6,6 +6,9 @@
 -- Generation Time: Nov 19, 2026 at 02:14 PM
 -- Server version: 8.4.3
 -- PHP Version: 8.4.12
+--
+-- This legacy schema is consolidated after import by php/migrations/unify_role_tables.php.
+-- Back up the database, run the migration in dry-run mode, then apply it as documented in that script.
 
 SET SQL_MODE = "NO_AUTO_VALUE_ON_ZERO";
 START TRANSACTION;
@@ -469,7 +472,7 @@ CREATE TABLE `incident_records` (
 --
 
 CREATE TABLE `initial_password_changes` (
-  `account_type` enum('student','staff') CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
+  `account_type` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
   `account_id` int NOT NULL,
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
@@ -938,7 +941,9 @@ CREATE TABLE `users` (
   `password` varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci NOT NULL,
   `status` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT 'Active',
   `created_at` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  `student_id_no` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL
+  `student_id_no` varchar(50) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `profile_photo` mediumblob,
+  `profile_photo_mime` varchar(32) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
 --

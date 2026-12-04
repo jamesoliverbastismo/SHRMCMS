@@ -1,5 +1,7 @@
 .dt-container {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     color: #172b3a;
     font-size: 0.9rem;
 }
@@ -56,24 +58,23 @@
 .dt-container table.dataTable {
     width: 100% !important;
     margin: 0 !important;
-    border-collapse: separate;
+    border-collapse: collapse;
     border-spacing: 0;
-    border: 1px solid #dce5ec;
-    border-radius: 12px;
-    overflow: hidden;
+    border: 0;
+    border-radius: 0;
 }
 
 .dt-container table.dataTable thead th {
     padding: 0.85rem 0.8rem;
-    color: #fff;
-    background: #10283b;
-    border-bottom: 0;
+    color: #526579;
+    background: #f4f7fa;
+    border-bottom: 1px solid #dce5ec;
     font-weight: 700;
     white-space: nowrap;
 }
 
 .dt-container table.dataTable thead th .dt-column-order {
-    color: rgba(255, 255, 255, 0.82);
+    color: #718096;
 }
 
 .dt-container table.dataTable tbody td {
@@ -155,6 +156,16 @@
 }
 
 @media (max-width: 640px) {
+    .dt-container table.dataTable tbody td {
+        white-space: nowrap;
+    }
+
+    .dt-container table.dataTable tbody tr.child td,
+    .dt-container .dtr-details {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
     .dt-container .dt-layout-start,
     .dt-container .dt-layout-end {
         width: 100%;
@@ -180,4 +191,79 @@
     .dt-container table.dataTable {
         width: 100% !important;
     }
+}
+
+html body:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main)
+:is([class*="table-wrap"], [class*="table-container"]):not(#shrcms-border-reset) {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html body.student-dashboard-body .student-main .dt-container,
+html body.teacher-dashboard-body .teacher-main .dt-container,
+html body.staff-dashboard-body .staff-main :is(.sp-panel, .hd-panel) .dt-container {
+    box-sizing: border-box;
+    padding: 0 24px 22px;
+}
+
+html body.student-dashboard-body .student-main .dt-container table.dataTable thead th {
+    font-size: 11px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+}
+
+html body:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main),
+html body:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main) :is([class*="panel"], [class*="card"]) {
+    min-width: 0;
+    max-width: 100%;
+}
+
+html body:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main) table thead th {
+    border-bottom: 1px solid #dce5ec !important;
+    background: #f4f7fa !important;
+    color: #526579 !important;
+}
+
+html body.shrcms-theme-dark:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main)
+:is([class*="table-wrap"], [class*="table-container"]):not(#shrcms-border-reset) {
+    border: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html body.shrcms-theme-dark:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main) table {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-surface) !important;
+}
+
+html body.shrcms-theme-dark:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main) table thead th {
+    border-color: var(--shrcms-dark-border) !important;
+    background: #142334 !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main) table tbody td {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-surface) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark:is(.admin-dashboard-body, .staff-dashboard-body, .student-dashboard-body, .teacher-dashboard-body)
+:is(.admin-main-content, .staff-main, .student-main, .teacher-main) table tbody tr:hover > * {
+    background: #173349 !important;
 }

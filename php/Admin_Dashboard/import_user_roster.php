@@ -13,6 +13,21 @@ if (
 require_once __DIR__ . '/../db.php';
 $conn->set_charset('utf8mb4');
 
+function rosterTableType(mysqli $conn, string $table): ?string
+{
+    $stmt = $conn->prepare(
+        'SELECT TABLE_TYPE FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? LIMIT 1'
+    );
+    $stmt->bind_param('s', $table);
+    $stmt->execute();
+    $type = $stmt->get_result()->fetch_column();
+    $stmt->close();
+    return is_string($type) ? $type : null;
+}
+
+$unifiedRoleStorage = rosterTableType($conn, 'staff') === 'VIEW';
+
 function redirectRoster(string $message, string $type = 'success'): void
 {
     header(
@@ -74,13 +89,22 @@ function findRosterStudentUser(mysqli $conn, string $studentId): ?array
 
 function findRosterStaff(mysqli $conn, string $staffId): ?array
 {
-    $stmt = $conn->prepare(
-        'SELECT id FROM staff
-         WHERE staff_id_no COLLATE utf8mb4_unicode_ci =
-               ? COLLATE utf8mb4_unicode_ci
-         LIMIT 2'
-    );
-    $stmt->bind_param('s', $staffId);
+    if (rosterTableType($conn, 'staff') === 'VIEW') {
+        $stmt = $conn->prepare(
+            'SELECT id, role FROM staff
+             WHERE staff_id_no COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+                OR teacher_id_no COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+             LIMIT 2'
+        );
+        $stmt->bind_param('ss', $staffId, $staffId);
+    } else {
+        $stmt = $conn->prepare(
+            'SELECT id, role FROM staff
+             WHERE staff_id_no COLLATE utf8mb4_unicode_ci = ? COLLATE utf8mb4_unicode_ci
+             LIMIT 2'
+        );
+        $stmt->bind_param('s', $staffId);
+    }
     $stmt->execute();
     $result = $stmt->get_result();
 
@@ -97,10 +121,10 @@ function findRosterStaff(mysqli $conn, string $staffId): ?array
 function findRosterUserByEmailOrName(mysqli $conn, string $email, string $name): ?array
 {
     if ($email !== '') {
-        $stmt = $conn->prepare('SELECT id FROM users WHERE email = ? LIMIT 2');
+        $stmt = $conn->prepare('SELECT id, role FROM users WHERE email = ? LIMIT 2');
         $stmt->bind_param('s', $email);
     } else {
-        $stmt = $conn->prepare('SELECT id FROM users WHERE name = ? LIMIT 2');
+        $stmt = $conn->prepare('SELECT id, role FROM users WHERE name = ? LIMIT 2');
         $stmt->bind_param('s', $name);
     }
     $stmt->execute();
@@ -413,30 +437,78 @@ try {
             ensureUniqueUserEmail($conn, $email, $userId);
 
             if ($userId > 0) {
-                $userStmt = $conn->prepare(
-                    'UPDATE users
-                     SET name = ?, email = ?, role = \'Student\', password = ?,
-                         student_id_no = ?
-                     WHERE id = ?'
-                );
-                $userStmt->bind_param('ssssi', $name, $email, $passwordHash, $idNumber, $userId);
+                if ($unifiedRoleStorage) {
+                    $userStmt = $conn->prepare(
+                        'UPDATE users
+                         SET name = ?, email = ?, role = \'Student\', password = ?,
+                             student_id_no = ?, student_contact_email = ?,
+                             age = ?, birthdate = ?, course_year = NULLIF(?, \'\')
+                         WHERE id = ?'
+                    );
+                    $userStmt->bind_param(
+                        'sssssissi',
+                        $name,
+                        $email,
+                        $passwordHash,
+                        $idNumber,
+                        $email,
+                        $row['age'],
+                        $row['birthday'],
+                        $courseYear,
+                        $userId
+                    );
+                } else {
+                    $userStmt = $conn->prepare(
+                        'UPDATE users
+                         SET name = ?, email = ?, role = \'Student\', password = ?,
+                             student_id_no = ?
+                         WHERE id = ?'
+                    );
+                    $userStmt->bind_param('ssssi', $name, $email, $passwordHash, $idNumber, $userId);
+                }
                 $userStmt->execute();
                 $userStmt->close();
                 $updated++;
             } else {
                 $status = 'Active';
-                $userStmt = $conn->prepare(
-                    'INSERT INTO users (name, email, role, password, status, student_id_no)
-                     VALUES (?, ?, \'Student\', ?, ?, ?)'
-                );
-                $userStmt->bind_param('sssss', $name, $email, $passwordHash, $status, $idNumber);
+                if ($unifiedRoleStorage) {
+                    $userStmt = $conn->prepare(
+                        'INSERT INTO users
+                            (name, email, role, password, status, student_id_no,
+                             student_contact_email, age, birthdate, course_year)
+                         VALUES (?, ?, \'Student\', ?, ?, ?, ?, ?, ?, NULLIF(?, \'\'))'
+                    );
+                    $userStmt->bind_param(
+                        'sssssisss',
+                        $name,
+                        $email,
+                        $passwordHash,
+                        $status,
+                        $idNumber,
+                        $email,
+                        $row['age'],
+                        $row['birthday'],
+                        $courseYear
+                    );
+                } else {
+                    $userStmt = $conn->prepare(
+                        'INSERT INTO users (name, email, role, password, status, student_id_no)
+                         VALUES (?, ?, \'Student\', ?, ?, ?)'
+                    );
+                    $userStmt->bind_param('sssss', $name, $email, $passwordHash, $status, $idNumber);
+                }
                 $userStmt->execute();
                 $userId = (int)$conn->insert_id;
                 $userStmt->close();
                 $created++;
             }
 
-            if ($student) {
+            if ($unifiedRoleStorage) {
+                if ($student && (int)($student['user_id'] ?? 0) > 0 &&
+                    (int)$student['user_id'] !== $userId) {
+                    throw rosterRowError($currentRowNumber, 'the student profile is linked to a different account.');
+                }
+            } elseif ($student) {
                 if ((int)($student['user_id'] ?? 0) > 0 &&
                     (int)$student['user_id'] !== $userId) {
                     throw rosterRowError($currentRowNumber, 'the student profile is linked to a different account.');
@@ -482,7 +554,7 @@ try {
                 $studentStmt->close();
             }
 
-            $accountType = 'student';
+            $accountType = $unifiedRoleStorage ? 'user' : 'student';
             $accountId = $userId;
         } else {
             $studentCollision = findRosterStudent($conn, $idNumber);
@@ -495,60 +567,118 @@ try {
             $staff = findRosterStaff($conn, $idNumber);
             $staffId = (int)($staff['id'] ?? 0);
 
-            if ($staffId > 0) {
-                $staffStmt = $conn->prepare(
-                    'UPDATE staff SET fullname = ?, role = ?, email = ?, password = ?
-                     WHERE id = ?'
-                );
-                $staffStmt->bind_param('ssssi', $name, $role, $email, $passwordHash, $staffId);
-                $staffStmt->execute();
-                $staffStmt->close();
-                $updated++;
-            } else {
-                $staffStmt = $conn->prepare(
-                    'INSERT INTO staff (staff_id_no, password, fullname, role, email)
-                     VALUES (?, ?, ?, ?, ?)'
-                );
-                $staffStmt->bind_param('sssss', $idNumber, $passwordHash, $name, $role, $email);
-                $staffStmt->execute();
-                $staffId = (int)$conn->insert_id;
-                $staffStmt->close();
-                $created++;
-            }
-
-            $directoryUser = null;
-            if ($email !== null) {
-                $directoryStmt = $conn->prepare(
-                    'SELECT id FROM users WHERE email = ? LIMIT 2'
-                );
-                $directoryStmt->bind_param('s', $email);
-                $directoryStmt->execute();
-                $directoryResult = $directoryStmt->get_result();
-                if ($directoryResult->num_rows > 1) {
-                    $directoryStmt->close();
-                    throw rosterRowError($currentRowNumber, 'this email matches multiple user-directory accounts.');
+            if ($unifiedRoleStorage) {
+                $directoryUser = $staffId > 0
+                    ? $staff
+                    : findRosterUserByEmailOrName($conn, (string)($email ?? ''), $name);
+                $directoryUserId = (int)($directoryUser['id'] ?? 0);
+                if (
+                    $directoryUser &&
+                    strcasecmp((string)$directoryUser['role'], $role) !== 0
+                ) {
+                    throw rosterRowError($currentRowNumber, 'this identity is already assigned a different role.');
                 }
-                $directoryUser = $directoryResult->fetch_assoc() ?: null;
-                $directoryStmt->close();
-            }
+                ensureUniqueUserEmail($conn, $email, $directoryUserId);
+                $staffLoginId = $role === 'Staff' ? $idNumber : null;
+                $teacherLoginId = $role === 'Teacher' ? $idNumber : null;
 
-            $directoryUserId = (int)($directoryUser['id'] ?? 0);
-            if ($directoryUserId > 0) {
-                $directoryStmt = $conn->prepare(
-                    'UPDATE users SET name=?, email=?, role=?, password=?, status=\'Active\' WHERE id=?'
-                );
-                $directoryStmt->bind_param('ssssi', $name, $email, $role, $passwordHash, $directoryUserId);
+                if ($directoryUserId > 0) {
+                    $directoryStmt = $conn->prepare(
+                        'UPDATE users
+                         SET name = ?, email = ?, role = ?, password = ?, status = \'Active\',
+                             staff_id_no = ?, teacher_id_no = ?
+                         WHERE id = ?'
+                    );
+                    $directoryStmt->bind_param(
+                        'ssssssi',
+                        $name,
+                        $email,
+                        $role,
+                        $passwordHash,
+                        $staffLoginId,
+                        $teacherLoginId,
+                        $directoryUserId
+                    );
+                    $directoryStmt->execute();
+                    $directoryStmt->close();
+                    $staffId = $directoryUserId;
+                    $updated++;
+                } else {
+                    $directoryStmt = $conn->prepare(
+                        'INSERT INTO users
+                            (name, email, role, password, status, staff_id_no, teacher_id_no)
+                         VALUES (?, ?, ?, ?, \'Active\', ?, ?)'
+                    );
+                    $directoryStmt->bind_param(
+                        'ssssss',
+                        $name,
+                        $email,
+                        $role,
+                        $passwordHash,
+                        $staffLoginId,
+                        $teacherLoginId
+                    );
+                    $directoryStmt->execute();
+                    $staffId = (int)$conn->insert_id;
+                    $directoryStmt->close();
+                    $created++;
+                }
+                $accountType = 'user';
             } else {
-                $directoryStmt = $conn->prepare(
-                    'INSERT INTO users (name, email, role, password, status)
-                     VALUES (?, ?, ?, ?, \'Active\')'
-                );
-                $directoryStmt->bind_param('ssss', $name, $email, $role, $passwordHash);
-            }
-            $directoryStmt->execute();
-            $directoryStmt->close();
+                if ($staffId > 0) {
+                    $staffStmt = $conn->prepare(
+                        'UPDATE staff SET fullname = ?, role = ?, email = ?, password = ?
+                         WHERE id = ?'
+                    );
+                    $staffStmt->bind_param('ssssi', $name, $role, $email, $passwordHash, $staffId);
+                    $staffStmt->execute();
+                    $staffStmt->close();
+                    $updated++;
+                } else {
+                    $staffStmt = $conn->prepare(
+                        'INSERT INTO staff (staff_id_no, password, fullname, role, email)
+                         VALUES (?, ?, ?, ?, ?)'
+                    );
+                    $staffStmt->bind_param('sssss', $idNumber, $passwordHash, $name, $role, $email);
+                    $staffStmt->execute();
+                    $staffId = (int)$conn->insert_id;
+                    $staffStmt->close();
+                    $created++;
+                }
 
-            $accountType = 'staff';
+                $directoryUser = null;
+                if ($email !== null) {
+                    $directoryStmt = $conn->prepare(
+                        'SELECT id FROM users WHERE email = ? LIMIT 2'
+                    );
+                    $directoryStmt->bind_param('s', $email);
+                    $directoryStmt->execute();
+                    $directoryResult = $directoryStmt->get_result();
+                    if ($directoryResult->num_rows > 1) {
+                        $directoryStmt->close();
+                        throw rosterRowError($currentRowNumber, 'this email matches multiple user-directory accounts.');
+                    }
+                    $directoryUser = $directoryResult->fetch_assoc() ?: null;
+                    $directoryStmt->close();
+                }
+
+                $directoryUserId = (int)($directoryUser['id'] ?? 0);
+                if ($directoryUserId > 0) {
+                    $directoryStmt = $conn->prepare(
+                        'UPDATE users SET name=?, email=?, role=?, password=?, status=\'Active\' WHERE id=?'
+                    );
+                    $directoryStmt->bind_param('ssssi', $name, $email, $role, $passwordHash, $directoryUserId);
+                } else {
+                    $directoryStmt = $conn->prepare(
+                        'INSERT INTO users (name, email, role, password, status)
+                         VALUES (?, ?, ?, ?, \'Active\')'
+                    );
+                    $directoryStmt->bind_param('ssss', $name, $email, $role, $passwordHash);
+                }
+                $directoryStmt->execute();
+                $directoryStmt->close();
+                $accountType = 'staff';
+            }
             $accountId = $staffId;
         }
 

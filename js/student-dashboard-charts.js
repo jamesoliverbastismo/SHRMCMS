@@ -52,7 +52,7 @@
     Chart.defaults.plugins.tooltip.cornerRadius = 8;
     Chart.defaults.plugins.tooltip.padding = 10;
 
-    new Chart(canvas, {
+    const chart = new Chart(canvas, {
         type: 'line',
         data: {
             labels: data.labels,
@@ -125,5 +125,20 @@
                 },
             },
         },
+    });
+
+    const applyTheme = (isDark) => {
+        const textColor = isDark ? '#a4b4c2' : '#718096';
+        const gridColor = isDark ? '#294257' : '#edf2f7';
+        chart.options.scales.x.ticks.color = textColor;
+        chart.options.scales.y.ticks.color = textColor;
+        chart.options.scales.y.grid.color = gridColor;
+        chart.options.plugins.legend.labels.color = isDark ? '#c1cfdb' : '#526579';
+        chart.update();
+    };
+
+    applyTheme(document.body.classList.contains('shrcms-theme-dark'));
+    document.addEventListener('shrcms-theme-change', (event) => {
+        applyTheme(event.detail.dark);
     });
 })();

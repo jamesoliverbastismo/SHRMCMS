@@ -608,7 +608,6 @@ sendSecurityHeaders();
                     <span aria-current="page">Health Documentation</span>
                 </p>
                 <h1>Health Documentation</h1>
-                <p class="hd-privacy-note">SHRCMS stores information entered by authorized clinic personnel; it does not diagnose, prescribe, or make medical-clearance decisions.</p>
                 <a class="hd-button hd-button-primary hd-header-add-button" href="#walk-in-certificate">Add Med Cert</a>
             </div>
             <?php require __DIR__ . '/staff-header-controls.php'; ?>

@@ -380,7 +380,7 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
     <title>Medicine &amp; Medical Supply Inventory - SHRCMS</title>
 
     <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
-    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
+    <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261203-inventory-panel-gap">
     <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261122-buttons-final">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
@@ -446,6 +446,44 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
             </div>
         <?php endif; ?>
 
+        <section class="consultation-stats">
+            <article class="consultation-stat">
+                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span>
+                <div>
+                    <p>Registered Items</p>
+                    <h2><?= number_format($stats['total_items']) ?></h2>
+                    <small>Medicine &amp; supply entries</small>
+                </div>
+            </article>
+
+            <article class="consultation-stat">
+                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span>
+                <div>
+                    <p>Total Stock Units</p>
+                    <h2><?= number_format($stats['total_units']) ?></h2>
+                    <small>Current recorded quantity</small>
+                </div>
+            </article>
+
+            <article class="consultation-stat">
+                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-clock.svg" alt="" aria-hidden="true"></span>
+                <div>
+                    <p>Low Stock / Expiring Soon</p>
+                    <h2><?= number_format($stats['low_stock']) ?> / <?= number_format($stats['expiring_soon']) ?></h2>
+                    <small>At or below reorder level / within 30 days</small>
+                </div>
+            </article>
+
+            <article class="consultation-stat">
+                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-clock.svg" alt="" aria-hidden="true"></span>
+                <div>
+                    <p>Expired Items</p>
+                    <h2><?= number_format($stats['expired']) ?></h2>
+                    <small>Past expiration date</small>
+                </div>
+            </article>
+        </section>
+
         <?php if ($stats['low_stock'] > 0 || $stats['expiring_soon'] > 0 || $stats['expired'] > 0): ?>
             <section class="inventory-alert-panel" role="alert" aria-label="Inventory alerts">
                 <div>
@@ -504,44 +542,6 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
             </section>
             <?php endif; ?>
         <?php endif; ?>
-
-        <section class="consultation-stats">
-            <article class="consultation-stat">
-                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-document.svg" alt="" aria-hidden="true"></span>
-                <div>
-                    <p>Registered Items</p>
-                    <h2><?= number_format($stats['total_items']) ?></h2>
-                    <small>Medicine &amp; supply entries</small>
-                </div>
-            </article>
-
-            <article class="consultation-stat">
-                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span>
-                <div>
-                    <p>Total Stock Units</p>
-                    <h2><?= number_format($stats['total_units']) ?></h2>
-                    <small>Current recorded quantity</small>
-                </div>
-            </article>
-
-            <article class="consultation-stat">
-                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-clock.svg" alt="" aria-hidden="true"></span>
-                <div>
-                    <p>Low Stock / Expiring Soon</p>
-                    <h2><?= number_format($stats['low_stock']) ?> / <?= number_format($stats['expiring_soon']) ?></h2>
-                    <small>At or below reorder level / within 30 days</small>
-                </div>
-            </article>
-
-            <article class="consultation-stat">
-                <span class="stat-icon"><img class="ui-icon" src="../../image/icon-clock.svg" alt="" aria-hidden="true"></span>
-                <div>
-                    <p>Expired Items</p>
-                    <h2><?= number_format($stats['expired']) ?></h2>
-                    <small>Past expiration date</small>
-                </div>
-            </article>
-        </section>
 
         <section class="consultation-panel">
             <div class="consultation-panel-heading">

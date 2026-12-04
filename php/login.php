@@ -37,31 +37,55 @@ function needsInitialPasswordChange(mysqli $conn, string $accountType, int $acco
             return false;
         }
 
-        $stmt = $conn->prepare(
-            'SELECT 1 FROM initial_password_changes
-             WHERE account_type = ? AND account_id = ? LIMIT 1'
-        );
+        $accountTypes = array_values(array_unique([$accountType, 'user']));
+        foreach ($accountTypes as $type) {
+            $stmt = $conn->prepare(
+                'SELECT 1 FROM initial_password_changes
+                 WHERE account_type = ? AND account_id = ? LIMIT 1'
+            );
 
-        if (!$stmt) {
-            error_log('Initial password status query prepare failed: ' . $conn->error);
-            return null;
-        }
+            if (!$stmt) {
+                error_log('Initial password status query prepare failed: ' . $conn->error);
+                return null;
+            }
 
-        $stmt->bind_param('si', $accountType, $accountId);
+            $stmt->bind_param('si', $type, $accountId);
 
-        if (!$stmt->execute()) {
-            error_log('Initial password status query failed: ' . $stmt->error);
+            if (!$stmt->execute()) {
+                error_log('Initial password status query failed: ' . $stmt->error);
+                $stmt->close();
+                return null;
+            }
+
+            $required = $stmt->get_result()->num_rows > 0;
             $stmt->close();
-            return null;
+            if ($required) {
+                return true;
+            }
         }
-
-        $required = $stmt->get_result()->num_rows > 0;
-        $stmt->close();
-        return $required;
+        return false;
     } catch (mysqli_sql_exception $exception) {
         error_log('Initial password status lookup failed: ' . $exception->getMessage());
         return null;
     }
+}
+
+function hasUnifiedRoleColumns(mysqli $conn): bool
+{
+    $result = $conn->query('SHOW COLUMNS FROM users');
+    if (!$result) {
+        return false;
+    }
+    $columns = [];
+    while ($row = $result->fetch_assoc()) {
+        $columns[$row['Field']] = true;
+    }
+    $result->free();
+    return isset(
+        $columns['staff_id_no'],
+        $columns['teacher_id_no'],
+        $columns['parent_id_no']
+    );
 }
 
 $error_msg = '';
@@ -158,7 +182,133 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         // ==========================================
-        // 2A. CHECK TEACHER ACCOUNT USING TEACHER ID
+        // 2. CHECK CONSOLIDATED ROLE ACCOUNTS
+        // ==========================================
+        if (!$account_found && $error_msg === '' && hasUnifiedRoleColumns($conn)) {
+            $stmt_user = $conn->prepare(
+                "SELECT id, name, email, role, password, status, student_id_no
+                 FROM users
+                 WHERE (
+                     student_id_no = ? OR staff_id_no = ? OR teacher_id_no = ?
+                     OR parent_id_no = ?
+                     OR (LOWER(role) = 'parent' AND email = ?)
+                 )
+                 AND LOWER(role) IN ('student', 'staff', 'teacher', 'parent')
+                 LIMIT 2"
+            );
+
+            if (!$stmt_user) {
+                error_log('Unified role login query failed: ' . $conn->error);
+                $error_msg = 'Unable to process your login. Please try again.';
+            } else {
+                $stmt_user->bind_param(
+                    'sssss',
+                    $school_id,
+                    $school_id,
+                    $school_id,
+                    $school_id,
+                    $school_id
+                );
+                if (!$stmt_user->execute()) {
+                    error_log('Unified role login execution failed: ' . $stmt_user->error);
+                    $error_msg = 'Unable to process your login. Please try again.';
+                } else {
+                    $result_user = $stmt_user->get_result();
+                    if ($result_user->num_rows > 1) {
+                        $account_found = true;
+                        $error_msg = 'This login ID matches multiple accounts. Contact an administrator.';
+                    } elseif ($result_user->num_rows === 1) {
+                        $account_found = true;
+                        $user = $result_user->fetch_assoc();
+                        $userId = (int)$user['id'];
+                        $role = strtolower(trim((string)$user['role']));
+                        $storedPassword = (string)($user['password'] ?? '');
+                        $passwordValid = $storedPassword !== '' &&
+                            password_verify($password, $storedPassword);
+
+                        if (
+                            !$passwordValid &&
+                            $storedPassword !== '' &&
+                            hash_equals($storedPassword, $password)
+                        ) {
+                            $hashedPassword = password_hash($password, PASSWORD_DEFAULT);
+                            $rehash = $conn->prepare('UPDATE users SET password = ? WHERE id = ?');
+                            $rehash->bind_param('si', $hashedPassword, $userId);
+                            if ($rehash->execute()) {
+                                $passwordValid = true;
+                            } else {
+                                error_log('Unified role password rehash failed: ' . $rehash->error);
+                                $error_msg = 'Unable to process your login. Please try again.';
+                            }
+                            $rehash->close();
+                        }
+
+                        if ($role === 'parent') {
+                            $error_msg = 'Parent access is not currently available in the portal.';
+                        } elseif (
+                            strtolower((string)($user['status'] ?? 'Active')) !== 'active' ||
+                            !$passwordValid
+                        ) {
+                            if ($error_msg === '') {
+                                $error_msg = 'Invalid ID or password.';
+                            }
+                        } else {
+                            $legacyAccountType = $role === 'student' ? 'student' : 'staff';
+                            $mustChangePassword = needsInitialPasswordChange(
+                                $conn,
+                                $legacyAccountType,
+                                $userId
+                            );
+
+                            if ($mustChangePassword === null) {
+                                $error_msg = 'Unable to process your login. Please try again.';
+                            } else {
+                                session_regenerate_id(true);
+                                $_SESSION['admin_logged_in'] = true;
+                                $_SESSION['admin_username'] = $user['name'] ?: ucfirst($role);
+                                $_SESSION['user_role'] = ucfirst($role);
+                                $_SESSION['user_id'] = $userId;
+                                $_SESSION['email'] = $user['email'] ?? '';
+                                $_SESSION['auth_account_type'] = 'user';
+                                $_SESSION['auth_account_id'] = $userId;
+                                $_SESSION['must_change_password'] = $mustChangePassword;
+
+                                if ($role === 'student') {
+                                    $_SESSION['student_id_no'] = $user['student_id_no'] ?? '';
+                                } elseif ($role === 'staff' || $role === 'teacher') {
+                                    $_SESSION['staff_id'] = $userId;
+                                }
+                                rbacLog(
+                                    $conn,
+                                    'login',
+                                    'Authentication',
+                                    'Session',
+                                    session_id(),
+                                    ucfirst($role) . ' logged in'
+                                );
+
+                                if ($mustChangePassword) {
+                                    header('Location: change_initial_password.php');
+                                    exit;
+                                }
+
+                                $destination = [
+                                    'student' => 'Student_Dashboard/student_dashboard.php',
+                                    'staff' => 'Staff_Dashboard/staff_dashboard.php',
+                                    'teacher' => 'Teacher_Dashboard/teacher_dashboard.php',
+                                ][$role] ?? 'login.php';
+                                header('Location: ' . $destination);
+                                exit;
+                            }
+                        }
+                    }
+                }
+                $stmt_user->close();
+            }
+        }
+
+        // ==========================================
+        // 2A. LEGACY TEACHER ACCOUNT FALLBACK
         // ==========================================
         if (!$account_found && $error_msg === '') {
             $teachers_table = $conn->query("SHOW TABLES LIKE 'teachers'");
@@ -745,6 +895,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             type="button"
             class="login-theme-toggle"
             id="loginThemeToggle"
+            data-shrcms-theme-toggle
             aria-label="Switch to dark mode"
             aria-pressed="false"
             title="Switch to dark mode">
@@ -854,7 +1005,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </section>
     </main>
 
-    <script src="../js/login.js?v=20261130-login-home-back"></script>
+    <script src="../js/shrcms-theme.js?v=20261203-unified-dark"></script>
+    <script src="../js/login.js?v=20261203-shared-theme"></script>
 
 </body>
 

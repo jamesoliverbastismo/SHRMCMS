@@ -63,6 +63,14 @@ $editing = null;
 
 function ensureStudentProfileSchema(mysqli $conn): void
 {
+    $tableType = $conn->prepare(
+        'SELECT TABLE_TYPE FROM information_schema.TABLES
+         WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'students\' LIMIT 1'
+    );
+    $tableType->execute();
+    $studentStorageType = $tableType->get_result()->fetch_column();
+    $tableType->close();
+
     $columns = [];
     $result = $conn->query('SHOW COLUMNS FROM students');
     if ($result) {
@@ -80,9 +88,11 @@ function ensureStudentProfileSchema(mysqli $conn): void
         'emergency_contact_relationship' => 'VARCHAR(50) NULL',
         'emergency_contact_number' => 'VARCHAR(20) NULL',
     ];
-    foreach ($definitions as $column => $definition) {
-        if (!isset($columns[$column])) {
-            @$conn->query("ALTER TABLE students ADD COLUMN `{$column}` {$definition}");
+    if ($studentStorageType === 'BASE TABLE') {
+        foreach ($definitions as $column => $definition) {
+            if (!isset($columns[$column])) {
+                @$conn->query("ALTER TABLE students ADD COLUMN `{$column}` {$definition}");
+            }
         }
     }
 
@@ -113,9 +123,24 @@ function ensureStudentProfileSchema(mysqli $conn): void
             INDEX idx_profile_documents_student (student_id)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
     );
+    $conn->query(
+        'CREATE TABLE IF NOT EXISTS initial_password_changes (
+            account_type VARCHAR(20) NOT NULL,
+            account_id INT NOT NULL,
+            created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (account_type, account_id)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4'
+    );
 }
 
 ensureStudentProfileSchema($conn);
+$studentStorageStmt = $conn->prepare(
+    'SELECT TABLE_TYPE FROM information_schema.TABLES
+     WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'students\' LIMIT 1'
+);
+$studentStorageStmt->execute();
+$unifiedProfileStorage = $studentStorageStmt->get_result()->fetch_column() === 'VIEW';
+$studentStorageStmt->close();
 
 function uploadStudentId(array $file, string &$error): ?string
 {
@@ -189,6 +214,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = (string)($_POST['action'] ?? '');
 
         if ($action === 'save') {
+            $temporaryStudentPassword = null;
             $id = filter_var($_POST['id'] ?? 0, FILTER_VALIDATE_INT);
             $id = $id === false ? 0 : (int)$id;
             $studentIdNo = trim((string)($_POST['student_id_no'] ?? ''));
@@ -246,7 +272,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $check->close();
 
                         $userEmailDuplicate = false;
-                        if (!$duplicate && $id > 0) {
+                        if ($unifiedProfileStorage && $email !== '') {
+                            $userEmailCheck = $id > 0
+                                ? $conn->prepare('SELECT id FROM users WHERE email=? AND id<>? LIMIT 1')
+                                : $conn->prepare('SELECT id FROM users WHERE email=? LIMIT 1');
+                            if ($id > 0) {
+                                $userEmailCheck->bind_param('si', $email, $id);
+                            } else {
+                                $userEmailCheck->bind_param('s', $email);
+                            }
+                            $userEmailCheck->execute();
+                            $userEmailDuplicate = (bool)$userEmailCheck->get_result()->fetch_assoc();
+                            $userEmailCheck->close();
+                        } elseif (!$duplicate && $id > 0) {
                             $linkedUserStmt = $conn->prepare('SELECT user_id FROM students WHERE id=? LIMIT 1');
                             $linkedUserStmt->bind_param('i', $id);
                             $linkedUserStmt->execute();
@@ -264,7 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         if ($duplicate) {
                             $errorMsg = 'This student ID or email is already registered.';
-                        } elseif ($userEmailDuplicate) {
+                        } elseif ($userEmailDuplicate && !$unifiedProfileStorage) {
                             $errorMsg = 'This email address is already in use by another account.';
                         } else {
                             if ($id > 0) {
@@ -276,26 +314,121 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 if (!$oldStudent) {
                                     $errorMsg = 'Student profile not found.';
                                 } else {
-                                    $stmt = $uploadedDoc === null
-                                        ? $conn->prepare('UPDATE students SET student_id_no=?, fullname=?, birthdate=?, age=?, gender=?, course_year=?, contact=?, email=?, allergies=?, known_conditions=?, medical_history=?, current_medications=?, immunization_information=?, emergency_contact_name=?, emergency_contact_relationship=?, emergency_contact_number=? WHERE id=?')
-                                        : $conn->prepare('UPDATE students SET student_id_no=?, fullname=?, birthdate=?, age=?, gender=?, course_year=?, contact=?, email=?, allergies=?, known_conditions=?, medical_history=?, current_medications=?, immunization_information=?, emergency_contact_name=?, emergency_contact_relationship=?, emergency_contact_number=?, id_document=? WHERE id=?');
-                                    if ($uploadedDoc === null) {
-                                        $stmt->bind_param('sssissssssssssssi', $studentIdNo, $fullname, $birthdateValue, $ageValue, $gender, $courseYear, $contact, $email, $allergies, $knownConditions, $medicalHistory, $currentMedications, $immunizationInformation, $emergencyContactName, $emergencyContactRelationship, $emergencyContactNumber, $id);
+                                    if ($unifiedProfileStorage) {
+                                        $accountEmail = $email !== '' && !$userEmailDuplicate ? $email : null;
+                                        $fields = [
+                                            'student_id_no' => $studentIdNo,
+                                            'name' => $fullname,
+                                            'email' => $accountEmail,
+                                            'student_contact_email' => $email !== '' ? $email : null,
+                                            'birthdate' => $birthdateValue,
+                                            'age' => $ageValue,
+                                            'gender' => $gender,
+                                            'course_year' => $courseYear,
+                                            'contact' => $contact,
+                                            'allergies' => $allergies,
+                                            'known_conditions' => $knownConditions,
+                                            'medical_history' => $medicalHistory,
+                                            'current_medications' => $currentMedications,
+                                            'immunization_information' => $immunizationInformation,
+                                            'emergency_contact_name' => $emergencyContactName,
+                                            'emergency_contact_relationship' => $emergencyContactRelationship,
+                                            'emergency_contact_number' => $emergencyContactNumber,
+                                            'id_document' => $uploadedDoc
+                                        ];
+                                        $assignments = [];
+                                        foreach (array_keys($fields) as $field) {
+                                            $assignments[] = $field === 'email' || $field === 'id_document'
+                                                ? "`{$field}` = COALESCE(?, `{$field}`)"
+                                                : "`{$field}` = ?";
+                                        }
+                                        $stmt = $conn->prepare(
+                                            'UPDATE users SET ' . implode(', ', $assignments) .
+                                            " WHERE id = ? AND LOWER(role) = 'student'"
+                                        );
+                                        $values = array_values($fields);
+                                        $values[] = $id;
+                                        $references = [];
+                                        foreach ($values as $index => &$value) {
+                                            $references[$index] = &$value;
+                                        }
+                                        $stmt->bind_param(str_repeat('s', count($fields)) . 'i', ...$references);
+                                        unset($value);
                                     } else {
-                                        $stmt->bind_param('sssissssssssssssis', $studentIdNo, $fullname, $birthdateValue, $ageValue, $gender, $courseYear, $contact, $email, $allergies, $knownConditions, $medicalHistory, $currentMedications, $immunizationInformation, $emergencyContactName, $emergencyContactRelationship, $emergencyContactNumber, $uploadedDoc, $id);
+                                        $stmt = $uploadedDoc === null
+                                            ? $conn->prepare('UPDATE students SET student_id_no=?, fullname=?, birthdate=?, age=?, gender=?, course_year=?, contact=?, email=?, allergies=?, known_conditions=?, medical_history=?, current_medications=?, immunization_information=?, emergency_contact_name=?, emergency_contact_relationship=?, emergency_contact_number=? WHERE id=?')
+                                            : $conn->prepare('UPDATE students SET student_id_no=?, fullname=?, birthdate=?, age=?, gender=?, course_year=?, contact=?, email=?, allergies=?, known_conditions=?, medical_history=?, current_medications=?, immunization_information=?, emergency_contact_name=?, emergency_contact_relationship=?, emergency_contact_number=?, id_document=? WHERE id=?');
+                                        if ($uploadedDoc === null) {
+                                            $stmt->bind_param('sssissssssssssssi', $studentIdNo, $fullname, $birthdateValue, $ageValue, $gender, $courseYear, $contact, $email, $allergies, $knownConditions, $medicalHistory, $currentMedications, $immunizationInformation, $emergencyContactName, $emergencyContactRelationship, $emergencyContactNumber, $id);
+                                        } else {
+                                            $stmt->bind_param('sssissssssssssssis', $studentIdNo, $fullname, $birthdateValue, $ageValue, $gender, $courseYear, $contact, $email, $allergies, $knownConditions, $medicalHistory, $currentMedications, $immunizationInformation, $emergencyContactName, $emergencyContactRelationship, $emergencyContactNumber, $uploadedDoc, $id);
+                                        }
                                     }
                                 }
                             } else {
-                                $stmt = $conn->prepare('INSERT INTO students (student_id_no, fullname, birthdate, age, gender, course_year, contact, email, allergies, known_conditions, medical_history, current_medications, immunization_information, emergency_contact_name, emergency_contact_relationship, emergency_contact_number, id_document) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-                                $stmt->bind_param('sssisssssssssssss', $studentIdNo, $fullname, $birthdateValue, $ageValue, $gender, $courseYear, $contact, $email, $allergies, $knownConditions, $medicalHistory, $currentMedications, $immunizationInformation, $emergencyContactName, $emergencyContactRelationship, $emergencyContactNumber, $uploadedDoc);
+                                if ($unifiedProfileStorage) {
+                                    $temporaryStudentPassword = bin2hex(random_bytes(8));
+                                    $accountEmail = $email !== '' && !$userEmailDuplicate ? $email : null;
+                                    $fields = [
+                                        'name' => $fullname,
+                                        'email' => $accountEmail,
+                                        'role' => 'Student',
+                                        'password' => password_hash($temporaryStudentPassword, PASSWORD_DEFAULT),
+                                        'status' => 'Active',
+                                        'student_id_no' => $studentIdNo,
+                                        'student_contact_email' => $email !== '' ? $email : null,
+                                        'id_document' => $uploadedDoc,
+                                        'birthdate' => $birthdateValue,
+                                        'age' => $ageValue,
+                                        'gender' => $gender,
+                                        'course_year' => $courseYear,
+                                        'contact' => $contact,
+                                        'allergies' => $allergies,
+                                        'known_conditions' => $knownConditions,
+                                        'medical_history' => $medicalHistory,
+                                        'current_medications' => $currentMedications,
+                                        'immunization_information' => $immunizationInformation,
+                                        'emergency_contact_name' => $emergencyContactName,
+                                        'emergency_contact_relationship' => $emergencyContactRelationship,
+                                        'emergency_contact_number' => $emergencyContactNumber
+                                    ];
+                                    $columns = array_keys($fields);
+                                    $placeholders = implode(', ', array_fill(0, count($columns), '?'));
+                                    $stmt = $conn->prepare(
+                                        'INSERT INTO users (`' . implode('`, `', $columns) .
+                                        '`) VALUES (' . $placeholders . ')'
+                                    );
+                                    $values = array_values($fields);
+                                    $references = [];
+                                    foreach ($values as $index => &$value) {
+                                        $references[$index] = &$value;
+                                    }
+                                    $stmt->bind_param(str_repeat('s', count($values)), ...$references);
+                                    unset($value);
+                                } else {
+                                    $stmt = $conn->prepare('INSERT INTO students (student_id_no, fullname, birthdate, age, gender, course_year, contact, email, allergies, known_conditions, medical_history, current_medications, immunization_information, emergency_contact_name, emergency_contact_relationship, emergency_contact_number, id_document) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+                                    $stmt->bind_param('sssisssssssssssss', $studentIdNo, $fullname, $birthdateValue, $ageValue, $gender, $courseYear, $contact, $email, $allergies, $knownConditions, $medicalHistory, $currentMedications, $immunizationInformation, $emergencyContactName, $emergencyContactRelationship, $emergencyContactNumber, $uploadedDoc);
+                                }
                             }
 
                             if ($errorMsg === '' && $stmt->execute()) {
                                 $savedId = $id > 0 ? $id : (int)$conn->insert_id;
-                                $sync = $conn->prepare('UPDATE users SET name=?, email=?, student_id_no=? WHERE id=(SELECT user_id FROM students WHERE id=? LIMIT 1)');
-                                $sync->bind_param('sssi', $fullname, $email, $studentIdNo, $savedId);
-                                $sync->execute();
-                                $sync->close();
+                                if ($unifiedProfileStorage && $id === 0) {
+                                    $accountType = 'user';
+                                    $initialPassword = $conn->prepare(
+                                        'INSERT INTO initial_password_changes (account_type, account_id)
+                                         VALUES (?, ?)'
+                                    );
+                                    $initialPassword->bind_param('si', $accountType, $savedId);
+                                    $initialPassword->execute();
+                                    $initialPassword->close();
+                                }
+                                if (!$unifiedProfileStorage) {
+                                    $sync = $conn->prepare('UPDATE users SET name=?, email=?, student_id_no=? WHERE id=(SELECT user_id FROM students WHERE id=? LIMIT 1)');
+                                    $sync->bind_param('sssi', $fullname, $email, $studentIdNo, $savedId);
+                                    $sync->execute();
+                                    $sync->close();
+                                }
 
                                 $snapshot = $id > 0 ? $oldStudent : [];
                                 $snapshotJson = json_encode($snapshot, JSON_UNESCAPED_UNICODE);
@@ -322,7 +455,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     $documentStmt->close();
                                 }
 
-                                $successMsg = $id > 0 ? 'Student profile updated successfully. A history snapshot was preserved.' : 'Student profile added successfully.';
+                                $successMsg = $id > 0
+                                    ? 'Student profile updated successfully. A history snapshot was preserved.'
+                                    : ($temporaryStudentPassword !== null
+                                        ? 'Student profile created. Temporary login password: ' .
+                                            $temporaryStudentPassword . '. The student must change it after signing in.'
+                                        : 'Student profile added successfully.');
                                 rbacLog($conn, $id > 0 ? 'update' : 'create', 'Student Profiles', 'Student', (string)$savedId, 'Student profile record saved');
                             } elseif ($errorMsg === '') {
                                 $errorMsg = 'Unable to save the student profile.';
@@ -346,6 +484,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $find->close();
                 if (!$studentRow) {
                     $errorMsg = 'Student profile not found.';
+                } elseif ($unifiedProfileStorage) {
+                    $deactivate = $conn->prepare(
+                        "UPDATE users SET status = 'Inactive'
+                         WHERE id = ? AND LOWER(role) = 'student'"
+                    );
+                    $deactivate->bind_param('i', $id);
+                    if ($deactivate->execute() && $deactivate->affected_rows >= 0) {
+                        $successMsg = 'Student account deactivated. Its health profile and history were retained.';
+                        rbacLog($conn, 'deactivate', 'Student Profiles', 'Student', (string)$id, 'Student account deactivated');
+                    } else {
+                        $errorMsg = 'Unable to deactivate the student account.';
+                    }
+                    $deactivate->close();
                 } else {
                     $userId = (int)($studentRow['user_id'] ?? 0);
                     if ($userId > 0) {
@@ -597,11 +748,11 @@ if ($editing) {
                                     <td><?= e($row['email'] ?: '-') ?></td>
                                     <td class="sp-actions">
                                         <a class="sp-button sp-button-light" href="student_profiles.php?edit=<?= (int)$row['id'] ?>#student-profile-form">Edit</a>
-                                        <form method="POST" action="student_profiles.php" class="sp-inline-form" onsubmit="return confirm('Delete this student profile?');">
+                                        <form method="POST" action="student_profiles.php" class="sp-inline-form" onsubmit="return confirm('<?= $unifiedProfileStorage ? 'Deactivate this student account? The health profile and history will be retained.' : 'Delete this student profile?' ?>');">
                                             <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                                             <input type="hidden" name="action" value="delete">
                                             <input type="hidden" name="id" value="<?= (int)$row['id'] ?>">
-                                            <button type="submit" class="sp-button sp-button-danger">Delete</button>
+                                            <button type="submit" class="sp-button sp-button-danger"><?= $unifiedProfileStorage ? 'Deactivate' : 'Delete' ?></button>
                                         </form>
                                     </td>
                                 </tr>

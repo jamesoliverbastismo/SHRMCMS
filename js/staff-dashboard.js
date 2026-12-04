@@ -1,32 +1,4 @@
 (() => {
-    const themeButton = document.getElementById('staff-theme-toggle');
-    const themeStorageKey = 'shrcms-staff-theme';
-
-    const applyTheme = (isDark, persist = false) => {
-        document.body.classList.toggle('staff-theme-dark', isDark);
-
-        if (themeButton) {
-            themeButton.setAttribute('aria-pressed', String(isDark));
-            themeButton.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
-            themeButton.title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
-            themeButton.querySelector('svg:first-child').hidden = isDark;
-            themeButton.querySelector('.staff-theme-sun').hidden = !isDark;
-        }
-
-        if (persist) {
-            window.localStorage.setItem(themeStorageKey, isDark ? 'dark' : 'light');
-        }
-
-        window.dispatchEvent(new CustomEvent('staff-theme-change', { detail: { isDark } }));
-    };
-
-    if (themeButton) {
-        applyTheme(window.localStorage.getItem(themeStorageKey) === 'dark');
-        themeButton.addEventListener('click', () => {
-            applyTheme(!document.body.classList.contains('staff-theme-dark'), true);
-        });
-    }
-
     const dataElement = document.getElementById('staff-dashboard-chart-data');
     const canvas = document.getElementById('staff-consultation-trend');
 

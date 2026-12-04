@@ -20,6 +20,8 @@ $student = findLinkedStudent(
     'id, student_id_no, fullname, age, gender, course_year'
 );
 $profilePhotoUrl = studentProfilePhotoUrl(
+    $conn,
+    $userId,
     $student ? (string)$student['student_id_no'] : ''
 );
 
@@ -39,8 +41,7 @@ if ($student) {
     $studentDatabaseId = (int)$student['id'];
     $studentDatabaseIdStr = (string)$studentDatabaseId;
     $studentIdNo = (string)$student['student_id_no'];
-    $username = $student['fullname'];
-
+    $username = (string)$student['fullname'];
     // Total clinic consultations (supports both numeric students.id and string student_id_no in consultations.student_id)
     $stmt = $conn->prepare(
         'SELECT COUNT(*) AS total
@@ -223,8 +224,8 @@ if ($student) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Dashboard | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-student-dashboard-charts">
-    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261204-student-info-grid-v2">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261204-student-reference-heading-plain">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/chart.js/dist/chart.umd.min.js" defer></script>
     <script src="../../js/student-dashboard-charts.js?v=20261201-student-dashboard" defer></script>
@@ -298,7 +299,6 @@ if ($student) {
                         <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Dashboard</span>
                     </nav>
                     <h1>Student Dashboard</h1>
-                    <p>View your health information and clinic activity.</p>
                 </div>
 
                 <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
@@ -313,41 +313,6 @@ if ($student) {
                         <p><?= e($databaseMessage) ?></p>
                     </div>
                 <?php endif; ?>
-
-                <!-- WELCOME BANNER -->
-                <section class="student-welcome">
-                    <div class="student-welcome-text">
-                        <span class="student-eyebrow">STUDENT PORTAL</span>
-
-                        <h2>
-                            Welcome, <?= e($username) ?>!
-                        </h2>
-
-                        <p>
-                            Keep track of your clinic visits and health records
-                            through your personal student dashboard.
-                        </p>
-
-                        <?php if ($student): ?>
-                            <div class="student-id-badge">
-                                Student ID:
-                                <strong><?= e($student['student_id_no']) ?></strong>
-                            </div>
-                        <?php endif; ?>
-                    </div>
-
-                    <div class="student-welcome-icon">
-                        <span><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></span>
-                    </div>
-                </section>
-
-                <!-- SUMMARY -->
-                <div class="student-section-heading">
-                    <div>
-                        <h2>Health Overview</h2>
-                        <p>A summary of your recorded clinic information.</p>
-                    </div>
-                </div>
 
                 <section class="student-stats-grid">
                     <article class="student-stat-card">
@@ -397,8 +362,8 @@ if ($student) {
                 </section>
 
                 <?php if ($student): ?>
-                    <section class="student-panel student-dashboard-chart-panel" aria-labelledby="student-activity-chart-title">
-                        <div class="student-panel-heading">
+                    <section class="student-panel student-panel-reference student-dashboard-chart-panel" aria-labelledby="student-activity-chart-title">
+                        <div class="student-reference-heading">
                             <div>
                                 <h2 id="student-activity-chart-title">Clinic activity trends</h2>
                                 <p>Your clinic visits and health records over the last 12 months.</p>
@@ -414,8 +379,8 @@ if ($student) {
 
                 <!-- STUDENT DETAILS -->
                 <?php if ($student): ?>
-                    <section class="student-details-card">
-                        <div class="student-panel-heading">
+                    <section class="student-details-card student-panel-reference">
+                        <div class="student-reference-heading student-details-heading">
                             <div>
                                 <h2>My Student Information</h2>
                                 <p>Basic information linked to your account.</p>
@@ -461,8 +426,8 @@ if ($student) {
                 <?php endif; ?>
 
                 <!-- RECENT CLINIC ACTIVITY -->
-                <section class="student-panel">
-                    <div class="student-panel-heading">
+                <section class="student-panel student-panel-reference">
+                    <div class="student-reference-heading">
                         <div>
                             <h2>Recent Clinic Activity</h2>
                             <p>Your five most recent recorded clinic visits.</p>

@@ -20,6 +20,8 @@ $student = findLinkedStudent(
     'id, student_id_no, fullname'
 );
 $profilePhotoUrl = studentProfilePhotoUrl(
+    $conn,
+    $userId,
     $student ? (string)$student['student_id_no'] : ''
 );
 $records = [];
@@ -161,9 +163,9 @@ $totalRecords = count($records) + count($medicalExaminationRecords);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>My Health Records | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
-    <link rel="stylesheet" href="../../css/Student/student-health-records.css">
-    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261204-student-table-header-divider">
+    <link rel="stylesheet" href="../../css/Student/student-health-records.css?v=20261204-student-panel-plain-headings">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261204-student-reference-heading-plain">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
@@ -234,7 +236,6 @@ $totalRecords = count($records) + count($medicalExaminationRecords);
                         <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Health Records</span>
                     </nav>
                     <h1>My Health Records</h1>
-                    <p>View your recorded physical examinations and health information.</p>
                 </div>
 
                 <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
@@ -250,65 +251,39 @@ $totalRecords = count($records) + count($medicalExaminationRecords);
 
                 <?php if ($student): ?>
 
-                    <section class="student-welcome">
-                        <div class="student-welcome-text">
-                            <span class="student-eyebrow">STUDENT PORTAL</span>
-                            <h2>Your Health Information</h2>
-                            <p>
-                                Review the examination records saved by your
-                                campus clinic.
-                            </p>
-
-                            <div class="student-id-badge">
-                                Student ID:
-                                <strong><?= e($student['student_id_no']) ?></strong>
-                            </div>
-                        </div>
-
-                        <div class="student-welcome-icon">
-                            <span><img class="ui-icon" src="../../image/icon-heart.svg" alt="" aria-hidden="true"></span>
-                        </div>
-                    </section>
-
-                    <div class="student-section-heading">
-                        <div>
-                            <h2>Health Records Overview</h2>
-                            <p>Your recorded physical examinations.</p>
-                        </div>
-                    </div>
-
                     <div class="health-records-summary">
                         <span>Total health records</span>
                         <strong><?= number_format($totalRecords) ?></strong>
                     </div>
 
-                    <div class="health-records-toolbar">
-                        <form method="GET"
-                            action="student_health_records.php"
-                            class="health-records-search">
+                    <section class="health-records-results" aria-label="Health records">
+                        <div class="health-records-toolbar">
+                            <form method="GET"
+                                action="student_health_records.php"
+                                class="health-records-search">
 
-                            <input
-                                type="search"
-                                name="search"
-                                placeholder="Search date, findings, remarks, or academic year..."
-                                value="<?= e($search) ?>"
-                                aria-label="Search health records">
+                                <input
+                                    type="search"
+                                    name="search"
+                                    placeholder="Search date, findings, remarks, or academic year..."
+                                    value="<?= e($search) ?>"
+                                    aria-label="Search health records">
 
-                            <button type="submit">Search</button>
+                                <button type="submit">Search</button>
 
-                            <?php if ($search !== ''): ?>
-                                <a href="student_health_records.php">Clear</a>
-                            <?php endif; ?>
-                        </form>
-                    </div>
+                                <?php if ($search !== ''): ?>
+                                    <a href="student_health_records.php">Clear</a>
+                                <?php endif; ?>
+                            </form>
+                        </div>
 
-                    <?php if ($totalRecords > 0): ?>
+                        <?php if ($totalRecords > 0): ?>
 
-                        <?php foreach ($records as $record): ?>
+                            <?php foreach ($records as $record): ?>
 
-                            <article class="health-record-card">
+                            <article class="health-record-card student-panel-reference">
 
-                                <div class="health-record-card-header">
+                                <div class="student-reference-heading health-record-card-heading">
                                     <h3>
                                         Physical Examination
                                         #<?= (int)$record['id'] ?>
@@ -386,7 +361,7 @@ $totalRecords = count($records) + count($medicalExaminationRecords);
 
                             </article>
 
-                        <?php endforeach; ?>
+                            <?php endforeach; ?>
 
                         <div class="student-section-heading">
                             <div>
@@ -395,10 +370,10 @@ $totalRecords = count($records) + count($medicalExaminationRecords);
                             </div>
                         </div>
 
-                        <?php if ($medicalExaminationRecords): ?>
-                            <?php foreach ($medicalExaminationRecords as $record): ?>
-                                <article class="health-record-card">
-                                    <div class="health-record-card-header">
+                            <?php if ($medicalExaminationRecords): ?>
+                                <?php foreach ($medicalExaminationRecords as $record): ?>
+                                <article class="health-record-card student-panel-reference">
+                                    <div class="student-reference-heading health-record-card-heading">
                                         <h3>Medical Examination #<?= (int)$record['id'] ?></h3>
                                         <span>
                                             <?= !empty($record['examination_date'])
@@ -441,30 +416,31 @@ $totalRecords = count($records) + count($medicalExaminationRecords);
                                         </div>
                                     </div>
                                 </article>
-                            <?php endforeach; ?>
+                                <?php endforeach; ?>
+                            <?php else: ?>
+                                <div class="health-record-empty">
+                                    <p>No medical examination records are available for this account and search.</p>
+                                </div>
+                            <?php endif; ?>
+
                         <?php else: ?>
+
                             <div class="health-record-empty">
-                                <p>No medical examination records are available for this account and search.</p>
+                                <h3>
+                                    <?= $search !== ''
+                                        ? 'No matching health records'
+                                        : 'No health records yet' ?>
+                                </h3>
+
+                                <p>
+                                    <?= $search !== ''
+                                        ? 'Try another search term or clear your search.'
+                                        : 'Your physical examination records will appear here after clinic staff record them.' ?>
+                                </p>
                             </div>
+
                         <?php endif; ?>
-
-                    <?php else: ?>
-
-                        <div class="health-record-empty">
-                            <h3>
-                                <?= $search !== ''
-                                    ? 'No matching health records'
-                                    : 'No health records yet' ?>
-                            </h3>
-
-                            <p>
-                                <?= $search !== ''
-                                    ? 'Try another search term or clear your search.'
-                                    : 'Your physical examination records will appear here after clinic staff record them.' ?>
-                            </p>
-                        </div>
-
-                    <?php endif; ?>
+                    </section>
 
                 <?php endif; ?>
 

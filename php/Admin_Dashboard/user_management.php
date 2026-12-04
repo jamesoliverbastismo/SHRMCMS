@@ -44,6 +44,39 @@ function generateUserPassword(int $length = 10): string
     return $out;
 }
 
+$roleTableNames = ['students', 'teachers', 'staff', 'parents'];
+$roleTableTypes = [];
+$roleTableStmt = $conn->prepare(
+    'SELECT TABLE_NAME, TABLE_TYPE
+     FROM information_schema.TABLES
+     WHERE TABLE_SCHEMA = DATABASE()
+       AND TABLE_NAME IN (?, ?, ?, ?)'
+);
+$roleTableStmt->bind_param('ssss', ...$roleTableNames);
+$roleTableStmt->execute();
+$roleTableResult = $roleTableStmt->get_result();
+while ($table = $roleTableResult->fetch_assoc()) {
+    $roleTableTypes[$table['TABLE_NAME']] = $table['TABLE_TYPE'];
+}
+$roleTableStmt->close();
+
+$unifiedRoleStorageReady = count($roleTableTypes) === count($roleTableNames);
+foreach ($roleTableNames as $roleTableName) {
+    if (($roleTableTypes[$roleTableName] ?? null) !== 'VIEW') {
+        $unifiedRoleStorageReady = false;
+        break;
+    }
+}
+
+if (!$unifiedRoleStorageReady) {
+    http_response_code(503);
+    exit(
+        'User Management is unavailable until role accounts are consolidated. ' .
+        'Back up the database, run the migration in dry-run mode, resolve any reported conflicts, ' .
+        'then apply php/migrations/unify_role_tables.php from the project root.'
+    );
+}
+
 function handleUserIdUpload(array $file, string &$error): ?string
 {
     $error = '';
@@ -141,14 +174,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $existingUser = null;
-        $existingStaff = null;
-        $existingTeacher = null;
         $existingAdmin = null;
-        $studentProfileId = 0;
 
         if ($id > 0) {
             $findUser = $conn->prepare(
-                'SELECT id, name, email, role, password, student_id_no
+                'SELECT id, name, email, role, password, student_id_no,
+                        staff_id_no, teacher_id_no, id_document
                  FROM users WHERE id = ? LIMIT 1'
             );
             $findUser->bind_param('i', $id);
@@ -161,37 +192,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             if (!empty($existingUser['email'])) {
-                $findStaff = $conn->prepare('SELECT id, staff_id_no FROM staff WHERE email = ? LIMIT 2');
-                $findStaff->bind_param('s', $existingUser['email']);
-                $findStaff->execute();
-                $staffResult = $findStaff->get_result();
-                if ($staffResult->num_rows > 1) {
-                    $findStaff->close();
-                    redirectUsers('This email is linked to multiple staff records.', 'error');
-                }
-                $existingStaff = $staffResult->fetch_assoc() ?: null;
-                $findStaff->close();
-
-                $findTeacher = $conn->prepare('SELECT id, teacher_id_no FROM teachers WHERE email = ? LIMIT 1');
-                $findTeacher->bind_param('s', $existingUser['email']);
-                $findTeacher->execute();
-                $existingTeacher = $findTeacher->get_result()->fetch_assoc() ?: null;
-                $findTeacher->close();
-
                 $findAdmin = $conn->prepare('SELECT id, admin_id_no FROM admin WHERE email = ? LIMIT 1');
                 $findAdmin->bind_param('s', $existingUser['email']);
                 $findAdmin->execute();
                 $existingAdmin = $findAdmin->get_result()->fetch_assoc() ?: null;
                 $findAdmin->close();
-            }
-
-            $profileByUser = $conn->prepare('SELECT id FROM students WHERE user_id = ? LIMIT 1');
-            $profileByUser->bind_param('i', $id);
-            $profileByUser->execute();
-            $linkedProfile = $profileByUser->get_result()->fetch_assoc();
-            $profileByUser->close();
-            if ($linkedProfile) {
-                $studentProfileId = (int)$linkedProfile['id'];
             }
         }
 
@@ -225,6 +230,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
         }
 
+        $checkLoginId = $id > 0
+            ? $conn->prepare(
+                'SELECT id FROM users
+                 WHERE (student_id_no = ? OR staff_id_no = ? OR teacher_id_no = ? OR parent_id_no = ?)
+                   AND id <> ? LIMIT 1'
+            )
+            : $conn->prepare(
+                'SELECT id FROM users
+                 WHERE student_id_no = ? OR staff_id_no = ? OR teacher_id_no = ? OR parent_id_no = ?
+                 LIMIT 1'
+            );
+        if ($id > 0) {
+            $checkLoginId->bind_param('ssssi', $idNumber, $idNumber, $idNumber, $idNumber, $id);
+        } else {
+            $checkLoginId->bind_param('ssss', $idNumber, $idNumber, $idNumber, $idNumber);
+        }
+        $checkLoginId->execute();
+        $loginIdDuplicate = $checkLoginId->get_result()->num_rows > 0;
+        $checkLoginId->close();
+        if ($loginIdDuplicate) {
+            redirectUsers('This login ID is already assigned to another account.', 'error');
+        }
+
         $generatedPassword = null;
         if ($id === 0 && $password === '') {
             $generatedPassword = generateUserPassword(10);
@@ -240,6 +268,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         }
 
         $studentIdNo = $role === 'Student' ? $idNumber : null;
+        $staffIdNo = $role === 'Staff' ? $idNumber : null;
+        $teacherIdNo = $role === 'Teacher' ? $idNumber : null;
+        $idDocument = $uploadedIdPath ?? ($existingUser['id_document'] ?? null);
 
         try {
             $conn->begin_transaction();
@@ -247,79 +278,52 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($id > 0) {
                 $stmt = $conn->prepare(
                     'UPDATE users
-                     SET name = ?, email = ?, role = ?, password = ?, student_id_no = ?
+                     SET name = ?, email = ?, role = ?, password = ?,
+                         student_id_no = ?, staff_id_no = ?, teacher_id_no = ?,
+                         id_document = ?
                      WHERE id = ?'
                 );
-                $stmt->bind_param('sssssi', $name, $email, $role, $accountPassword, $studentIdNo, $id);
+                $stmt->bind_param(
+                    'ssssssssi',
+                    $name,
+                    $email,
+                    $role,
+                    $accountPassword,
+                    $studentIdNo,
+                    $staffIdNo,
+                    $teacherIdNo,
+                    $idDocument,
+                    $id
+                );
                 $stmt->execute();
                 $stmt->close();
                 $userId = $id;
             } else {
                 $status = 'Active';
                 $stmt = $conn->prepare(
-                    'INSERT INTO users (name, email, role, password, status, student_id_no)
-                     VALUES (?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO users
+                        (name, email, role, password, status, student_id_no,
+                         staff_id_no, teacher_id_no, id_document)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 );
-                $stmt->bind_param('ssssss', $name, $email, $role, $accountPassword, $status, $studentIdNo);
+                $stmt->bind_param(
+                    'sssssssss',
+                    $name,
+                    $email,
+                    $role,
+                    $accountPassword,
+                    $status,
+                    $studentIdNo,
+                    $staffIdNo,
+                    $teacherIdNo,
+                    $idDocument
+                );
                 $stmt->execute();
                 $userId = (int)$conn->insert_id;
                 $stmt->close();
             }
 
-            if ($role === 'Student') {
-                if ($studentProfileId > 0) {
-                    if ($uploadedIdPath !== null) {
-                        $studentStmt = $conn->prepare(
-                            'UPDATE students
-                             SET student_id_no = ?, fullname = ?, user_id = ?, email = ?, id_document = ?, password = ?
-                             WHERE id = ?'
-                        );
-                        $studentStmt->bind_param('ssisssi', $idNumber, $name, $userId, $email, $uploadedIdPath, $accountPassword, $studentProfileId);
-                    } else {
-                        $studentStmt = $conn->prepare(
-                            'UPDATE students
-                             SET student_id_no = ?, fullname = ?, user_id = ?, email = ?, password = ?
-                             WHERE id = ?'
-                        );
-                        $studentStmt->bind_param('ssissi', $idNumber, $name, $userId, $email, $accountPassword, $studentProfileId);
-                    }
-                } else {
-                    $studentStmt = $conn->prepare(
-                        'INSERT INTO students (student_id_no, fullname, user_id, email, id_document, password)
-                         VALUES (?, ?, ?, ?, ?, ?)'
-                    );
-                    $studentStmt->bind_param('ssisss', $idNumber, $name, $userId, $email, $uploadedIdPath, $accountPassword);
-                }
-                $studentStmt->execute();
-                $studentStmt->close();
-            } elseif ($role === 'Teacher') {
-                if ($existingTeacher) {
-                    $existingTeacherId = (int)$existingTeacher['id'];
-                    if ($uploadedIdPath !== null) {
-                        $teacherStmt = $conn->prepare(
-                            'UPDATE teachers
-                             SET teacher_id_no = ?, fullname = ?, email = ?, password = ?, id_document = ?
-                             WHERE id = ?'
-                        );
-                        $teacherStmt->bind_param('sssssi', $idNumber, $name, $email, $accountPassword, $uploadedIdPath, $existingTeacherId);
-                    } else {
-                        $teacherStmt = $conn->prepare(
-                            'UPDATE teachers
-                             SET teacher_id_no = ?, fullname = ?, email = ?, password = ?
-                             WHERE id = ?'
-                        );
-                        $teacherStmt->bind_param('ssssi', $idNumber, $name, $email, $accountPassword, $existingTeacherId);
-                    }
-                } else {
-                    $teacherStmt = $conn->prepare(
-                        'INSERT INTO teachers (teacher_id_no, fullname, email, password, id_document)
-                         VALUES (?, ?, ?, ?, ?)'
-                    );
-                    $teacherStmt->bind_param('sssss', $idNumber, $name, $email, $accountPassword, $uploadedIdPath);
-                }
-                $teacherStmt->execute();
-                $teacherStmt->close();
-            } elseif ($role === 'Administrator') {
+            if ($role === 'Administrator') {
                 $adminIdShort = mb_substr($idNumber, 0, 20);
                 if ($existingAdmin) {
                     $existingAdminId = (int)$existingAdmin['id'];
@@ -338,34 +342,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $adminStmt->execute();
                 $adminStmt->close();
-            } else {
-                // Staff only
-                if ($existingStaff) {
-                    $existingStaffId = (int)$existingStaff['id'];
-                    if ($uploadedIdPath !== null) {
-                        $staffStmt = $conn->prepare(
-                            'UPDATE staff
-                             SET staff_id_no = ?, password = ?, fullname = ?, role = ?, email = ?, id_document = ?
-                             WHERE id = ?'
-                        );
-                        $staffStmt->bind_param('ssssssi', $idNumber, $accountPassword, $name, $role, $email, $uploadedIdPath, $existingStaffId);
-                    } else {
-                        $staffStmt = $conn->prepare(
-                            'UPDATE staff
-                             SET staff_id_no = ?, password = ?, fullname = ?, role = ?, email = ?
-                             WHERE id = ?'
-                        );
-                        $staffStmt->bind_param('sssssi', $idNumber, $accountPassword, $name, $role, $email, $existingStaffId);
-                    }
-                } else {
-                    $staffStmt = $conn->prepare(
-                        'INSERT INTO staff (staff_id_no, password, fullname, role, email, id_document)
-                         VALUES (?, ?, ?, ?, ?, ?)'
-                    );
-                    $staffStmt->bind_param('ssssss', $idNumber, $accountPassword, $name, $role, $email, $uploadedIdPath);
-                }
-                $staffStmt->execute();
-                $staffStmt->close();
+            }
+            if ($role === 'Student') {
+                $studentContactEmail = $email;
+                $contactStmt = $conn->prepare(
+                    'UPDATE users SET student_contact_email = ? WHERE id = ?'
+                );
+                $contactStmt->bind_param('si', $studentContactEmail, $userId);
+                $contactStmt->execute();
+                $contactStmt->close();
             }
 
             $conn->commit();
@@ -421,43 +406,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirectUsers('Invalid user account.', 'error');
         }
 
-        $stmt = $conn->prepare('SELECT id, email, role FROM users WHERE id = ? LIMIT 1');
+        $stmt = $conn->prepare(
+            "UPDATE users SET status = 'Inactive' WHERE id = ?"
+        );
         $stmt->bind_param('i', $id);
         $stmt->execute();
-        $user = $stmt->get_result()->fetch_assoc();
+        $deactivated = $stmt->affected_rows;
         $stmt->close();
-
-        if (!$user) {
-            redirectUsers('User account not found.', 'error');
-        }
-
-        try {
-            $conn->begin_transaction();
-            if (strtolower((string)$user['role']) === 'student') {
-                $detachStudent = $conn->prepare('UPDATE students SET user_id = NULL, password = NULL WHERE user_id = ?');
-                $detachStudent->bind_param('i', $id);
-                $detachStudent->execute();
-                $detachStudent->close();
-            }
-
-            $delete = $conn->prepare('DELETE FROM users WHERE id = ?');
-            $delete->bind_param('i', $id);
-            $delete->execute();
-            $deleted = $delete->affected_rows;
-            $delete->close();
-            $conn->commit();
-
-            rbacLog($conn, 'delete', 'User Management', 'User', (string)$id, 'User account deleted');
-
-            redirectUsers(
-                $deleted ? 'User account deleted successfully.' : 'Could not delete the account.',
-                $deleted ? 'success' : 'error'
-            );
-        } catch (Throwable $exception) {
-            $conn->rollback();
-            error_log('User deletion failed: ' . $exception->getMessage());
-            redirectUsers('Could not delete this account. It may be linked to other records.', 'error');
-        }
+        rbacLog($conn, 'deactivate', 'User Management', 'User', (string)$id, 'Account deactivated; profile and clinical links retained');
+        redirectUsers(
+            $deactivated > 0 ? 'Account deactivated. Its records were retained.' : 'Account not found or already inactive.',
+            $deactivated > 0 ? 'success' : 'error'
+        );
     }
 }
 
@@ -468,21 +428,13 @@ if ($editId && $editId > 0) {
                 CASE
                     WHEN LOWER(u.role) = 'student' THEN u.student_id_no
                     WHEN LOWER(u.role) = 'administrator' THEN adm.admin_id_no
-                    WHEN LOWER(u.role) = 'teacher' THEN tch.teacher_id_no
-                    WHEN LOWER(u.role) = 'staff' THEN staff.staff_id_no
+                    WHEN LOWER(u.role) = 'teacher' THEN u.teacher_id_no
+                    WHEN LOWER(u.role) = 'staff' THEN u.staff_id_no
                     ELSE NULL
                 END AS login_id,
-                CASE
-                    WHEN LOWER(u.role) = 'student' THEN st.id_document
-                    WHEN LOWER(u.role) = 'teacher' THEN tch.id_document
-                    WHEN LOWER(u.role) = 'staff' THEN staff.id_document
-                    ELSE NULL
-                END AS id_document
+                u.id_document
          FROM users u
          LEFT JOIN admin adm ON adm.email = u.email AND LOWER(u.role) = 'administrator'
-         LEFT JOIN teachers tch ON tch.email = u.email AND LOWER(u.role) = 'teacher'
-         LEFT JOIN staff ON staff.email = u.email AND LOWER(u.role) = 'staff'
-         LEFT JOIN students st ON st.user_id = u.id AND LOWER(u.role) = 'student'
          WHERE u.id = ? LIMIT 1"
     );
     $stmt->bind_param('i', $editId);
@@ -500,21 +452,13 @@ $sql = "SELECT u.id, u.name, u.email, u.role, u.status,
                CASE
                    WHEN LOWER(u.role) = 'student' THEN u.student_id_no
                    WHEN LOWER(u.role) = 'administrator' THEN adm.admin_id_no
-                   WHEN LOWER(u.role) = 'teacher' THEN tch.teacher_id_no
-                   WHEN LOWER(u.role) = 'staff' THEN staff.staff_id_no
+                   WHEN LOWER(u.role) = 'teacher' THEN u.teacher_id_no
+                   WHEN LOWER(u.role) = 'staff' THEN u.staff_id_no
                    ELSE NULL
                END AS login_id,
-               CASE
-                   WHEN LOWER(u.role) = 'student' THEN st.id_document
-                   WHEN LOWER(u.role) = 'teacher' THEN tch.id_document
-                   WHEN LOWER(u.role) = 'staff' THEN staff.id_document
-                   ELSE NULL
-               END AS id_document
+               u.id_document
         FROM users u
-        LEFT JOIN admin adm ON adm.email = u.email AND LOWER(u.role) = 'administrator'
-        LEFT JOIN teachers tch ON tch.email = u.email AND LOWER(u.role) = 'teacher'
-        LEFT JOIN staff ON staff.email = u.email AND LOWER(u.role) = 'staff'
-        LEFT JOIN students st ON st.user_id = u.id AND LOWER(u.role) = 'student'";
+        LEFT JOIN admin adm ON adm.email = u.email AND LOWER(u.role) = 'administrator'";
 
 $params = [];
 $types = '';
@@ -524,7 +468,9 @@ if ($search !== '') {
         OR COALESCE(u.email, '') LIKE ?
         OR u.role LIKE ?
         OR CAST(u.id AS CHAR) LIKE ?
-        OR COALESCE(u.student_id_no, staff.staff_id_no, tch.teacher_id_no, adm.admin_id_no, '') LIKE ?";
+        OR COALESCE(
+            u.student_id_no, u.staff_id_no, u.teacher_id_no, adm.admin_id_no, ''
+        ) LIKE ?";
     $term = '%' . $search . '%';
     $params = [$term, $term, $term, $term, $term];
     $types = 'sssss';
@@ -567,7 +513,7 @@ $adminProfileInitials = adminProfileInitials($username);
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
-    <script src="../../js/admin-dashboard-theme.js?v=20261201-shared-admin-header" defer></script>
+    <script src="../../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
 <?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
 
@@ -715,7 +661,7 @@ $adminProfileInitials = adminProfileInitials($username);
 
             <section class="um-panel">
                 <h2 class="um-heading">Registered User Accounts</h2>
-                <p class="um-subtitle">Search, edit, activate, deactivate, or delete accounts.</p>
+                <p class="um-subtitle">Search, edit, activate, or deactivate accounts. Deactivated profiles and linked records are retained.</p>
 
                 <form class="um-search" method="GET" action="user_management.php">
                     <input type="search" name="search" value="<?= e($search) ?>"
@@ -769,11 +715,11 @@ $adminProfileInitials = adminProfileInitials($username);
                                                 </form>
 
                                                 <form method="POST" action="user_management.php"
-                                                    onsubmit="return confirm('Permanently delete this account? This cannot be undone.');">
+                                                    onsubmit="return confirm('Deactivate this account? Its profile and linked records will be retained.');">
                                                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="action" value="delete">
                                                     <input type="hidden" name="id" value="<?= (int)$user['id'] ?>">
-                                                    <button class="um-btn um-delete" type="submit">Delete</button>
+                                                    <button class="um-btn um-delete" type="submit">Deactivate</button>
                                                 </form>
                                             </div>
                                         </td>

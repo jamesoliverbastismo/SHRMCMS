@@ -67,35 +67,50 @@ if (!$invalidToken && $_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $newHash = password_hash($newPassword, PASSWORD_DEFAULT);
 
-        if ($userType === 'admin') {
-            $stmt = $conn->prepare('UPDATE admin SET password = ? WHERE id = ?');
-        } elseif ($userType === 'teacher') {
-            $stmt = $conn->prepare('UPDATE teachers SET password = ? WHERE id = ?');
-        } elseif ($userType === 'staff') {
-            $stmt = $conn->prepare('UPDATE staff SET password = ? WHERE id = ?');
-        } else {
-            $stmt = $conn->prepare('UPDATE users SET password = ? WHERE id = ?');
-        }
-
-        $stmt->bind_param('si', $newHash, $userId);
-
-        if ($stmt->execute()) {
-            $usedStmt = $conn->prepare('UPDATE password_resets SET used_at = NOW() WHERE token_hash = ?');
+        try {
+            $conn->begin_transaction();
+            $usedStmt = $conn->prepare(
+                'UPDATE password_resets SET used_at = NOW()
+                 WHERE token_hash = ? AND used_at IS NULL AND expires_at > NOW()'
+            );
             $usedStmt->bind_param('s', $tokenHash);
             $usedStmt->execute();
+            $tokenConsumed = $usedStmt->affected_rows === 1;
             $usedStmt->close();
+
+            if (!$tokenConsumed) {
+                throw new RuntimeException('Password reset token was already consumed.');
+            }
+
+            if ($userType === 'admin') {
+                $stmt = $conn->prepare('UPDATE admin SET password = ? WHERE id = ?');
+            } elseif ($userType === 'teacher') {
+                $stmt = $conn->prepare('UPDATE teachers SET password = ? WHERE id = ?');
+            } elseif ($userType === 'staff') {
+                $stmt = $conn->prepare('UPDATE staff SET password = ? WHERE id = ?');
+            } else {
+                $stmt = $conn->prepare('UPDATE users SET password = ? WHERE id = ?');
+            }
+            $stmt->bind_param('si', $newHash, $userId);
+            $stmt->execute();
+            $accountUpdated = $stmt->affected_rows === 1;
             $stmt->close();
 
-            session_regenerate_id(true);
+            if (!$accountUpdated) {
+                throw new RuntimeException('Password reset account was not found.');
+            }
 
+            $conn->commit();
+            session_regenerate_id(true);
             header(
                 'Location: login.php?message=' .
                 urlencode('Your password has been reset. Please log in.') . '&type=success'
             );
             exit();
-        } else {
+        } catch (Throwable $exception) {
+            $conn->rollback();
+            error_log('Password reset update failed: ' . $exception->getMessage());
             $error = 'Unable to reset your password. Please try again.';
-            $stmt->close();
         }
     }
 }
@@ -122,6 +137,7 @@ if ($invalidToken): ?>
             <p><a href="forgot_password.php">Request a new reset link</a></p>
         </section>
     </main>
+    <script src="../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
 </body>
 </html>
 <?php
@@ -190,5 +206,6 @@ endif;
             <p class="login-return"><a href="login.php">Back to login</a></p>
         </section>
     </main>
+    <script src="../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
 </body>
 </html>

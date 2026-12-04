@@ -1004,19 +1004,19 @@ html body.staff-dashboard-body.staff-home-dashboard-body .staff-main .dashboard-
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark {
     background: #07121d;
-    color: #e7f0f7;
+    color: var(--shrcms-dark-text);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-sidebar {
-    background: #102334;
-    border-color: #263b4d;
-    color: #e7f0f7;
+    background: var(--shrcms-dark-sidebar);
+    border-color: #20394c;
+    color: var(--shrcms-dark-text);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-brand,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-brand h2,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .sidebar-profile-copy strong {
-    color: #eaf2f8;
+    color: var(--shrcms-dark-text);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-brand,
@@ -1028,60 +1028,60 @@ html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-sidebar > .sidebar-label,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-nav .sidebar-label,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .sidebar-profile-copy > span {
-    color: #9aabba;
+    color: var(--shrcms-dark-muted);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-nav a {
-    color: #b7c5d1;
+    color: #c1cfdb;
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-nav a:hover {
-    background: #1a3041;
-    color: #f0f6fa;
+    background: #142a3c;
+    color: #f5f9fc;
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-nav a.active,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-nav a[aria-current="page"] {
-    background: #1a3b50;
-    color: #f0f6fa;
+    background: #153247;
+    color: #ffffff;
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .sidebar-profile {
-    background: #142a3b;
+    background: var(--shrcms-dark-surface);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-main:not(.staff-profile-page) {
     border-color: #20394c;
     background: #0b1b2a;
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.18);
-    color: #e7f0f7;
+    color: var(--shrcms-dark-text);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header h1 {
-    color: #eaf2f8;
+    color: var(--shrcms-dark-text);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-page-breadcrumb,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-page-breadcrumb [aria-current="page"] {
-    color: #9aabba;
+    color: var(--shrcms-dark-muted);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header-actions {
     border-color: #2b3f50;
-    background: #142a3b;
+    background: var(--shrcms-dark-surface);
     box-shadow: none;
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header-search-field {
-    background: #0e2030;
+    background: var(--shrcms-dark-control);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header-search input {
-    color: #e7f0f7;
+    color: var(--shrcms-dark-text);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header-search input::placeholder {
-    color: #8fa0af;
+    color: var(--shrcms-dark-muted);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header-action {
@@ -1090,7 +1090,7 @@ html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header-action:hover {
     border-color: #365064;
-    background: #1a3041;
+    background: #142b3d;
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-header-profile img {
@@ -1102,16 +1102,16 @@ html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-dashboard-chart-card,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .module-card {
     border-color: #294257;
-    background: #102334;
+    background: var(--shrcms-dark-surface);
     box-shadow: none;
-    color: #e7f0f7;
+    color: var(--shrcms-dark-text);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-summary-top,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-chart-heading p,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .module-card p,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-chart-empty {
-    color: #9aabba;
+    color: var(--shrcms-dark-muted);
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-summary-value,
@@ -1119,11 +1119,11 @@ html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .module-card h3,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-main .dashboard-section > .section-heading h2,
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-main .dashboard-section > .section-heading p {
-    color: #eaf2f8 !important;
+    color: var(--shrcms-dark-text) !important;
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-main .dashboard-section > .section-heading p {
-    color: #9aabba !important;
+    color: var(--shrcms-dark-muted) !important;
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff-dashboard-alert {
@@ -1159,5 +1159,5 @@ html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark .staff
 }
 
 html body.staff-dashboard-body.staff-home-dashboard-body.staff-theme-dark #staff-dashboard-header #staff-student-search {
-    color: #e7f0f7 !important;
+    color: var(--shrcms-dark-text) !important;
 }

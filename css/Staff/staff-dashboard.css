@@ -1430,6 +1430,7 @@ html body.staff-dashboard-body .staff-main .hd-panel-heading p {
 }
 
 html body.staff-dashboard-body .staff-main .consultation-records-card {
+    margin-bottom: 24px;
     padding: 24px;
 }
 
@@ -1522,7 +1523,11 @@ html body.staff-dashboard-body .staff-profile-page .staff-profile-shell {
 }
 
 html body.staff-dashboard-body .staff-profile-page .staff-profile-shell > .staff-header {
-    display: block;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
     margin: 0 -24px 24px;
     padding: 20px 24px;
     border: 0;

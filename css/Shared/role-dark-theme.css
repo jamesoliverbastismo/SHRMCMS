@@ -1,0 +1,203 @@
+:root {
+    --shrcms-dark-page: #07121d;
+    --shrcms-dark-sidebar: #0a1724;
+    --shrcms-dark-main: #0b1b2a;
+    --shrcms-dark-surface: #102334;
+    --shrcms-dark-control: #142b3d;
+    --shrcms-dark-border: #294257;
+    --shrcms-dark-text: #e7eff5;
+    --shrcms-dark-muted: #a4b4c2;
+    --shrcms-dark-accent: #64b5e5;
+}
+
+html body.shrcms-theme-dark {
+    color-scheme: dark;
+    background: var(--shrcms-dark-page) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-sidebar, .staff-sidebar, .student-sidebar, .teacher-sidebar) {
+    border-color: #20394c !important;
+    background: var(--shrcms-dark-sidebar) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-sidebar-brand h3, .admin-sidebar-brand p,
+    .admin-nav-label, .staff-brand, .staff-brand h2, .staff-brand p,
+    .staff-sidebar .sidebar-label, .sidebar-profile-copy strong,
+    .sidebar-profile-copy > span, .student-brand-text strong,
+    .student-brand-text span, .student-nav-label, .teacher-brand,
+    .teacher-brand strong, .teacher-brand small, .teacher-nav-label,
+    .teacher-sidebar-note strong, .teacher-sidebar-note span) {
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-sidebar nav a, .staff-nav a,
+    .student-navigation a, .student-nav a, .teacher-navigation a,
+    .teacher-nav-link) {
+    border-color: transparent;
+    color: #c1cfdb !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-sidebar nav a:hover, .admin-sidebar nav a:focus-visible,
+    .staff-nav a:hover, .staff-nav a:focus-visible, .student-navigation a:hover,
+    .student-navigation a:focus-visible, .student-nav a:hover, .student-nav a:focus-visible,
+    .teacher-navigation a:hover, .teacher-navigation a:focus-visible,
+    .teacher-nav-link:hover, .teacher-nav-link:focus-visible) {
+    background: #142a3c !important;
+    color: #f5f9fc !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-sidebar nav a.active, .admin-sidebar nav a[aria-current="page"],
+    .staff-nav a.active, .staff-nav a[aria-current="page"],
+    .student-navigation a.active, .student-navigation a[aria-current="page"],
+    .student-nav a.active, .student-nav a[aria-current="page"],
+    .teacher-navigation a.active, .teacher-navigation a[aria-current="page"],
+    .teacher-nav-link.active, .teacher-nav-link[aria-current="page"]) {
+    border-color: #159e9a !important;
+    background: #153247 !important;
+    color: #ffffff !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-main) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-header-bar, .staff-header,
+    .student-header, .teacher-header) {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-surface) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) :is([class*="panel"], [class*="card"],
+    [class*="table-container"], [class*="table-wrap"], [class*="summary-card"],
+    [class*="detail-card"], [class*="profile-card"]) {
+    border-color: var(--shrcms-dark-border) !important;
+    background-color: var(--shrcms-dark-surface) !important;
+    color: var(--shrcms-dark-text) !important;
+    box-shadow: none;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) :is(h1, h2, h3, h4, h5, h6, label,
+    th, strong, legend) {
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) :is(p, small, .muted, [class*="subtitle"],
+    [class*="description"], [class*="help"], [class*="hint"],
+    [class*="breadcrumb"], .text-muted) {
+    color: var(--shrcms-dark-muted) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) a:not(.um-btn):not([class*="button"]):not([class*="-btn"]) {
+    color: var(--shrcms-dark-accent) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) :is(input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]),
+    select, textarea) {
+    border-color: #38536a !important;
+    background-color: var(--shrcms-dark-control) !important;
+    color: var(--shrcms-dark-text) !important;
+    color-scheme: dark;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) :is(input, select, textarea)::placeholder {
+    color: #a4b4c2 !important;
+    opacity: 1;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) option {
+    background: var(--shrcms-dark-control);
+    color: var(--shrcms-dark-text);
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) :is(table, thead, tbody, tr, td, th) {
+    border-color: var(--shrcms-dark-border) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) :is(th, thead) {
+    background-color: #142b3d !important;
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) tbody tr:nth-child(even) {
+    background-color: rgba(255, 255, 255, 0.025);
+}
+
+html body.shrcms-theme-dark :is(.admin-main-content, .staff-main,
+    .student-main, .teacher-main) tbody tr:hover {
+    background-color: rgba(100, 181, 229, 0.08) !important;
+}
+
+html body.shrcms-theme-dark :is(.um-light, .staff-button-light, .sp-button-light,
+    .hd-button-light, .student-button-secondary, .teacher-secondary-button,
+    .consultation-btn-secondary, .cr-secondary-btn, .medical-button-light) {
+    border-color: #38536a !important;
+    background: #20394c !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.shrcms-theme-dark :is(.um-alert-success, .staff-alert-success, .success-message) {
+    border-color: #27604e !important;
+    background: #12392f !important;
+    color: #b7f0d7 !important;
+}
+
+html body.shrcms-theme-dark :is(.um-alert-error, .staff-alert-error, .error-message) {
+    border-color: #70404a !important;
+    background: #3c202a !important;
+    color: #ffd2d7 !important;
+}
+
+html body.shrcms-theme-dark .swal2-popup {
+    border: 1px solid var(--shrcms-dark-border);
+    background: var(--shrcms-dark-surface);
+    color: var(--shrcms-dark-text);
+}
+
+html body.shrcms-theme-dark .swal2-title,
+html body.shrcms-theme-dark .swal2-html-container {
+    color: var(--shrcms-dark-text);
+}
+
+html body.shrcms-theme-dark .swal2-input,
+html body.shrcms-theme-dark .swal2-textarea,
+html body.shrcms-theme-dark .swal2-select {
+    border-color: #38536a;
+    background: var(--shrcms-dark-control);
+    color: var(--shrcms-dark-text);
+}
+
+html body.shrcms-theme-dark .portal-header-theme {
+    border: 1px solid var(--shrcms-dark-border);
+    background: var(--shrcms-dark-surface);
+    color: var(--shrcms-dark-accent) !important;
+    cursor: pointer;
+}
+
+html body.shrcms-theme-dark.login-wrapper {
+    color-scheme: dark;
+}
+
+html body.shrcms-theme-dark.login-wrapper :is(.initial-password-card, .initial-password-card *) {
+    color: var(--shrcms-dark-text);
+}
+
+html body.shrcms-theme-dark.login-wrapper .initial-password-card {
+    border-color: var(--shrcms-dark-border);
+    background: var(--shrcms-dark-surface);
+}

@@ -41,6 +41,8 @@ $student = findLinkedStudent(
     'id, student_id_no, fullname, course_year, age, gender, contact, email'
 );
 $profilePhotoUrl = studentProfilePhotoUrl(
+    $conn,
+    $userId,
     $student ? (string)$student['student_id_no'] : ''
 );
 $requests = [];
@@ -256,9 +258,9 @@ if ($student) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Medical Certificate | SHRCMS</title>
-    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261201-role-theme-apply">
+    <link rel="stylesheet" href="../../css/Student/student-dashboard.css?v=20261204-student-table-heading-restored">
     <link rel="stylesheet" href="../../css/Student/student-medical-certificate.css">
-    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261201-toolbar-search-fix">
+    <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261204-student-reference-heading-plain">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
     <script src="../../js/sweetalert-confirm.js" defer></script>
@@ -295,7 +297,6 @@ if ($student) {
                     <span>Pages</span><span aria-hidden="true">/</span><span aria-current="page">Medical Certificate</span>
                 </nav>
                 <h1>Medical Certificate</h1>
-                <p>Submit your health history, visit the clinic for examination, then print your approved certificate.</p>
             </div>
             <?php $portalHeaderRole = 'student'; require __DIR__ . '/../Shared/portal-header-controls.php'; ?>
         </header>
@@ -428,8 +429,8 @@ if ($student) {
                     </form>
                 </section>
 
-                <section class="student-panel student-medical-panel no-print">
-                    <div class="student-medical-heading">
+                <section class="student-panel student-medical-panel student-panel-reference no-print">
+                    <div class="student-reference-heading">
                         <div><h2>My Requests</h2><p>After staff completes your physical examination and approves the request, print your certificate here.</p></div>
                     </div>
                     <form method="get" action="student_medical_certificate.php" class="student-medical-search">

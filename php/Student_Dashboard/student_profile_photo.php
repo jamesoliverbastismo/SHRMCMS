@@ -1,47 +1,38 @@
 <?php
 
-function studentProfilePhotoFiles(string $studentIdNo): array
+function studentProfilePhotoUrl(mysqli $conn, int $userId, string $studentIdNo): ?string
 {
     $studentIdNo = trim($studentIdNo);
-    if ($studentIdNo === '') {
-        return [];
-    }
-
-    $directory = __DIR__ . '/../../uploads/student_profiles';
-    $prefix = hash('sha256', 'SHRCMS-student-profile:' . $studentIdNo) . '_';
-    $matches = glob($directory . DIRECTORY_SEPARATOR . $prefix . '*');
-    if ($matches === false) {
-        return [];
-    }
-
-    return array_values(array_filter($matches, static function (string $path): bool {
-        return is_file($path) &&
-            in_array(strtolower(pathinfo($path, PATHINFO_EXTENSION)), ['jpg', 'png', 'webp'], true);
-    }));
-}
-
-function studentProfilePhotoUrl(string $studentIdNo): ?string
-{
-    $files = studentProfilePhotoFiles($studentIdNo);
-    if ($files === []) {
+    if ($userId < 1 || $studentIdNo === '') {
         return null;
     }
 
-    usort($files, static function (string $left, string $right): int {
-        return (filemtime($right) ?: 0) <=> (filemtime($left) ?: 0);
-    });
+    $role = 'Student';
+    $stmt = $conn->prepare(
+        'SELECT 1 FROM users
+         WHERE id = ? AND role = ? AND student_id_no = ?
+           AND profile_photo IS NOT NULL
+         LIMIT 1'
+    );
+    $stmt->bind_param('iss', $userId, $role, $studentIdNo);
+    $stmt->execute();
+    $photoExists = $stmt->get_result()->fetch_assoc() !== null;
+    $stmt->close();
 
-    $photo = $files[0];
-    $version = filemtime($photo);
-    return '../../uploads/student_profiles/' . rawurlencode(basename($photo)) .
-        '?v=' . ($version === false ? '0' : (string)$version);
+    return $photoExists ? '../Shared/student_profile_photo_image.php' : null;
 }
 
-function saveStudentProfilePhoto(array $file, string $studentIdNo, string &$error): bool
+function saveStudentProfilePhoto(
+    mysqli $conn,
+    array $file,
+    int $userId,
+    string $studentIdNo,
+    string &$error
+): bool
 {
     $error = '';
     $studentIdNo = trim($studentIdNo);
-    if ($studentIdNo === '') {
+    if ($userId < 1 || $studentIdNo === '') {
         $error = 'Unable to identify your student profile.';
         return false;
     }
@@ -77,16 +68,12 @@ function saveStudentProfilePhoto(array $file, string $studentIdNo, string &$erro
     }
 
     $imageInfo = getimagesize($temporaryPath);
-    $mimeToExtension = [
-        'image/jpeg' => 'jpg',
-        'image/png' => 'png',
-        'image/webp' => 'webp',
-    ];
+    $allowedMimes = ['image/jpeg', 'image/png', 'image/webp'];
     $mime = is_array($imageInfo) ? ($imageInfo['mime'] ?? '') : '';
     $width = is_array($imageInfo) ? (int)($imageInfo[0] ?? 0) : 0;
     $height = is_array($imageInfo) ? (int)($imageInfo[1] ?? 0) : 0;
     if (
-        !isset($mimeToExtension[$mime]) ||
+        !in_array($mime, $allowedMimes, true) ||
         $width < 1 ||
         $height < 1 ||
         $width > 4096 ||
@@ -97,24 +84,72 @@ function saveStudentProfilePhoto(array $file, string $studentIdNo, string &$erro
         return false;
     }
 
-    $directory = __DIR__ . '/../../uploads/student_profiles';
-    if (!is_dir($directory) && !mkdir($directory, 0755, true) && !is_dir($directory)) {
-        $error = 'Unable to create the profile photo folder.';
+    $accountRole = 'Student';
+    try {
+        $accountCheck = $conn->prepare(
+            'SELECT 1 FROM users
+             WHERE id = ? AND role = ? AND student_id_no = ?
+             LIMIT 1'
+        );
+        $accountCheck->bind_param('iss', $userId, $accountRole, $studentIdNo);
+        $accountCheck->execute();
+        $accountExists = $accountCheck->get_result()->fetch_assoc() !== null;
+        $accountCheck->close();
+    } catch (mysqli_sql_exception $exception) {
+        error_log('Unable to verify student account for profile photo: ' . $exception->getMessage());
+        $error = 'Unable to verify your student account. Please try again.';
         return false;
     }
 
-    $prefix = hash('sha256', 'SHRCMS-student-profile:' . $studentIdNo) . '_';
-    $fileName = $prefix . bin2hex(random_bytes(8)) . '.' . $mimeToExtension[$mime];
-    $destination = $directory . DIRECTORY_SEPARATOR . $fileName;
-    if (!move_uploaded_file($temporaryPath, $destination)) {
-        $error = 'Unable to save the profile photo.';
+    if (!$accountExists) {
+        $error = 'Your account is not linked to this student profile.';
         return false;
     }
 
-    foreach (studentProfilePhotoFiles($studentIdNo) as $oldPhoto) {
-        if ($oldPhoto !== $destination && !unlink($oldPhoto)) {
-            error_log('Unable to remove an outdated student profile photo: ' . $oldPhoto);
+    $photoContents = file_get_contents($temporaryPath);
+    if ($photoContents === false) {
+        $error = 'Unable to read the uploaded profile photo.';
+        return false;
+    }
+
+    $update = null;
+    try {
+        $update = $conn->prepare(
+            'UPDATE users
+             SET profile_photo = ?, profile_photo_mime = ?
+             WHERE id = ? AND role = ? AND student_id_no = ?'
+        );
+        $photoData = null;
+        $update->bind_param('bsiss', $photoData, $mime, $userId, $accountRole, $studentIdNo);
+        if (!$update->send_long_data(0, $photoContents)) {
+            throw new RuntimeException('Unable to send the profile photo to the database.');
         }
+        $update->execute();
+        $affectedRows = $update->affected_rows;
+        $update->close();
+        $update = null;
+
+        if ($affectedRows === 0) {
+            $verifyPhoto = $conn->prepare(
+                'SELECT 1 FROM users
+                 WHERE id = ? AND role = ? AND student_id_no = ?
+                   AND profile_photo IS NOT NULL'
+            );
+            $verifyPhoto->bind_param('iss', $userId, $accountRole, $studentIdNo);
+            $verifyPhoto->execute();
+            $photoWasStored = $verifyPhoto->get_result()->fetch_assoc() !== null;
+            $verifyPhoto->close();
+            if (!$photoWasStored) {
+                throw new RuntimeException('The student profile photo was not stored.');
+            }
+        }
+    } catch (mysqli_sql_exception | RuntimeException $exception) {
+        if ($update instanceof mysqli_stmt) {
+            $update->close();
+        }
+        error_log('Student profile photo database save failed: ' . $exception->getMessage());
+        $error = 'Unable to save the profile photo to your account. Please try again.';
+        return false;
     }
 
     return true;

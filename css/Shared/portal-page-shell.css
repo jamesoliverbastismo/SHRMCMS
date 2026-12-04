@@ -750,7 +750,27 @@ html body.student-dashboard-body .student-main .student-panel-heading,
 html body.student-dashboard-body .student-main .student-medical-heading,
 html body.teacher-dashboard-body .teacher-main .teacher-panel-heading {
     border-radius: 14px 14px 0 0 !important;
-    background: #f4f8fb !important;
+    background: #fff !important;
+}
+
+html body.student-dashboard-home-body .student-main .student-panel-heading {
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+
+html body.student-dashboard-home-body .student-main .student-details-card > .student-details-heading {
+    border-bottom: none !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+html body.student-dashboard-home-body .student-main .student-details-card {
+    overflow: hidden;
+    border-radius: 16px !important;
+    background: #fff !important;
+    box-shadow: 0 6px 24px rgba(16, 40, 59, 0.06) !important;
 }
 
 html body.student-dashboard-body .student-main .student-panel-heading h2,
@@ -948,6 +968,24 @@ html body.teacher-dashboard-body .portal-header-theme {
     color: #64748b;
 }
 
+html body.student-dashboard-body button.portal-header-theme,
+html body.teacher-dashboard-body button.portal-header-theme {
+    padding: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    cursor: pointer;
+    transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+
+html body.student-dashboard-body button.portal-header-theme:hover,
+html body.teacher-dashboard-body button.portal-header-theme:hover,
+html body.student-dashboard-body button.portal-header-theme:focus-visible,
+html body.teacher-dashboard-body button.portal-header-theme:focus-visible {
+    border-color: #d7e3ed;
+    background: #eaf4fc;
+    color: #10283b;
+}
+
 html body.student-dashboard-body .portal-header-clock,
 html body.teacher-dashboard-body .portal-header-clock {
     color: #2878b8;
@@ -1039,5 +1077,208 @@ html body.teacher-dashboard-body .portal-header-avatar > span {
     html body.student-dashboard-body .student-header,
     html body.teacher-dashboard-body .teacher-header {
         position: static;
+    }
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-sidebar,
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-sidebar {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-sidebar) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-sidebar :is(.student-brand, .student-brand-text strong, .student-brand-text span, .student-nav-label),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-sidebar :is(.teacher-brand, .teacher-brand strong, .teacher-brand small, .teacher-nav-label, .teacher-sidebar-note strong, .teacher-sidebar-note span) {
+    border-color: var(--shrcms-dark-border) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-sidebar .student-navigation .student-nav-link,
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-sidebar .teacher-navigation .teacher-nav-link {
+    border-color: transparent !important;
+    background: transparent !important;
+    color: #c1cfdb !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-sidebar .student-navigation .student-nav-link.active,
+html body.student-dashboard-body.shrcms-theme-dark .student-sidebar .student-navigation .student-nav-link[aria-current="page"],
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-sidebar .teacher-navigation .teacher-nav-link.active,
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-sidebar .teacher-navigation .teacher-nav-link[aria-current="page"] {
+    border-color: #159e9a !important;
+    background: #153247 !important;
+    color: #fff !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main:not(#shrcms-border-reset),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-main) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-header,
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-header {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-surface) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main :is([class*="panel"], [class*="card"], [class*="table-container"], [class*="table-wrap"], [class*="summary-card"], [class*="detail-card"], [class*="profile-card"]),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main :is([class*="panel"], [class*="card"], [class*="table-container"], [class*="table-wrap"], [class*="summary-card"], [class*="detail-card"], [class*="profile-card"]) {
+    border-color: var(--shrcms-dark-border) !important;
+    background-color: var(--shrcms-dark-surface) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main :is(h1, h2, h3, h4, h5, h6, label, th, strong, legend),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main :is(h1, h2, h3, h4, h5, h6, label, th, strong, legend) {
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main :is(p, small, .muted, [class*="subtitle"], [class*="description"], [class*="help"], [class*="hint"], [class*="breadcrumb"], .text-muted),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main :is(p, small, .muted, [class*="subtitle"], [class*="description"], [class*="help"], [class*="hint"], [class*="breadcrumb"], .text-muted) {
+    color: var(--shrcms-dark-muted) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main :is(input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]), select, textarea),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main :is(input:not([type="submit"]):not([type="button"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+    border-color: #38536a !important;
+    background-color: var(--shrcms-dark-control) !important;
+    color: var(--shrcms-dark-text) !important;
+    color-scheme: dark;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main :is(input, select, textarea)::placeholder,
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main :is(input, select, textarea)::placeholder {
+    color: var(--shrcms-dark-muted) !important;
+    opacity: 1;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main :is(table, thead, tbody, tr, td, th),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main :is(table, thead, tbody, tr, td, th) {
+    border-color: var(--shrcms-dark-border) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main :is(th, thead),
+html body.teacher-dashboard-body.shrcms-theme-dark .teacher-main :is(th, thead) {
+    background-color: #142b3d !important;
+}
+
+html body.student-dashboard-body .student-main .student-profile-information {
+    margin-top: 25px;
+}
+
+.student-profile-information-heading {
+    margin-bottom: 20px;
+}
+
+.student-profile-information-heading h2 {
+    margin: 0;
+    color: #163153;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.student-profile-information-heading p {
+    margin: 6px 0 0;
+    color: #718096;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+html body.student-dashboard-body .student-main .student-profile-information-content:not(#shrcms-border-reset) {
+    padding: 18px;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    background: #fff !important;
+    box-shadow: 0 5px 16px rgba(16, 40, 59, 0.05) !important;
+}
+
+html body.student-dashboard-body .student-main .student-panel-reference:not(#shrcms-border-reset) {
+    padding: 18px;
+    border: 1px solid #e2e8f0 !important;
+    border-radius: 14px !important;
+    background: #fff !important;
+    box-shadow: 0 5px 16px rgba(16, 40, 59, 0.05) !important;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading:not(#shrcms-border-reset) {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 0 0 18px;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading h2 {
+    margin: 0;
+    color: #10283b !important;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading p {
+    margin: 6px 0 0;
+    color: #718096 !important;
+    font-size: 12px;
+    line-height: 1.6;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading.student-details-heading {
+    padding-bottom: 20px;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading.student-details-heading h2 {
+    font-size: 17px;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading.health-record-card-heading {
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading.health-record-card-heading h3 {
+    margin: 0;
+    color: #10283b;
+    font-size: 17px;
+}
+
+html body.student-dashboard-body .student-main .student-reference-heading.health-record-card-heading span {
+    color: #64748b;
+    font-size: 13px;
+}
+
+html body.student-dashboard-body .student-main .health-record-card.student-panel-reference .health-measurements {
+    padding: 0;
+}
+
+html body.student-dashboard-body .student-main .health-record-card.student-panel-reference .health-record-details {
+    padding: 18px 0 0;
+}
+
+html body.student-dashboard-body.shrcms-theme-dark .student-main .student-panel-reference:not(#shrcms-border-reset) {
+    border-color: var(--shrcms-dark-border) !important;
+    background: var(--shrcms-dark-surface) !important;
+    color: var(--shrcms-dark-text) !important;
+}
+
+@media (max-width: 420px) {
+    html body.student-dashboard-body .student-main .student-panel-reference:not(#shrcms-border-reset) {
+        padding: 14px;
+    }
+
+    html body.student-dashboard-body .student-main .student-profile-information {
+        margin-top: 18px;
+    }
+
+    html body.student-dashboard-body .student-main .student-profile-information-content:not(#shrcms-border-reset) {
+        padding: 14px;
     }
 }
