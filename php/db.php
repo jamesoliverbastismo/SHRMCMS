@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 
+date_default_timezone_set('Asia/Manila');
+
 $host = $_ENV['DB_HOST'] ?? 'localhost';
 $user = $_ENV['DB_USER'] ?? 'root';
 $password = $_ENV['DB_PASSWORD'] ?? '';
@@ -14,4 +16,6 @@ if ($conn->connect_error) {
     http_response_code(500);
     exit('Database unavailable. Please try again later.');
 }
+
+$conn->query("SET time_zone = '+08:00'");
 ?>

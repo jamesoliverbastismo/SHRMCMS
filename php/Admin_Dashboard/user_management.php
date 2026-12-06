@@ -77,43 +77,6 @@ if (!$unifiedRoleStorageReady) {
     );
 }
 
-function handleUserIdUpload(array $file, string &$error): ?string
-{
-    $error = '';
-    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
-        return null;
-    }
-    if (($file['error'] ?? UPLOAD_ERR_OK) !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'] ?? '')) {
-        $error = 'Failed to upload user ID file.';
-        return null;
-    }
-    if ((int)($file['size'] ?? 0) > 5 * 1024 * 1024) {
-        $error = 'ID file must be 5 MB or smaller.';
-        return null;
-    }
-
-    $ext = strtolower(pathinfo((string)($file['name'] ?? ''), PATHINFO_EXTENSION));
-    if (!in_array($ext, ['jpg', 'jpeg', 'png', 'pdf'], true)) {
-        $error = 'Only JPG, JPEG, PNG, or PDF files are allowed.';
-        return null;
-    }
-
-    $targetDir = __DIR__ . '/../../uploads/user_ids';
-    if (!is_dir($targetDir) && !mkdir($targetDir, 0755, true) && !is_dir($targetDir)) {
-        $error = 'Unable to create upload folder.';
-        return null;
-    }
-
-    $fileName = 'uid_' . date('Ymd_His') . '_' . bin2hex(random_bytes(6)) . '.' . $ext;
-    $fullPath = $targetDir . '/' . $fileName;
-    if (!move_uploaded_file($file['tmp_name'], $fullPath)) {
-        $error = 'Unable to store uploaded ID file.';
-        return null;
-    }
-
-    return 'uploads/user_ids/' . $fileName;
-}
-
 if (empty($_SESSION['user_management_csrf'])) {
     $_SESSION['user_management_csrf'] = bin2hex(random_bytes(32));
 }
@@ -167,19 +130,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             redirectUsers('A password must contain at least 8 characters.', 'error');
         }
 
-        $uploadErr = '';
-        $uploadedIdPath = handleUserIdUpload($_FILES['id_document'] ?? [], $uploadErr);
-        if ($uploadErr !== '') {
-            redirectUsers($uploadErr, 'error');
-        }
-
         $existingUser = null;
         $existingAdmin = null;
 
         if ($id > 0) {
             $findUser = $conn->prepare(
                 'SELECT id, name, email, role, password, student_id_no,
-                        staff_id_no, teacher_id_no, id_document
+                        staff_id_no, teacher_id_no
                  FROM users WHERE id = ? LIMIT 1'
             );
             $findUser->bind_param('i', $id);
@@ -270,8 +227,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $studentIdNo = $role === 'Student' ? $idNumber : null;
         $staffIdNo = $role === 'Staff' ? $idNumber : null;
         $teacherIdNo = $role === 'Teacher' ? $idNumber : null;
-        $idDocument = $uploadedIdPath ?? ($existingUser['id_document'] ?? null);
-
         try {
             $conn->begin_transaction();
 
@@ -279,12 +234,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $conn->prepare(
                     'UPDATE users
                      SET name = ?, email = ?, role = ?, password = ?,
-                         student_id_no = ?, staff_id_no = ?, teacher_id_no = ?,
-                         id_document = ?
+                         student_id_no = ?, staff_id_no = ?, teacher_id_no = ?
                      WHERE id = ?'
                 );
                 $stmt->bind_param(
-                    'ssssssssi',
+                    'sssssssi',
                     $name,
                     $email,
                     $role,
@@ -292,7 +246,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $studentIdNo,
                     $staffIdNo,
                     $teacherIdNo,
-                    $idDocument,
                     $id
                 );
                 $stmt->execute();
@@ -303,11 +256,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt = $conn->prepare(
                     'INSERT INTO users
                         (name, email, role, password, status, student_id_no,
-                         staff_id_no, teacher_id_no, id_document)
-                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                         staff_id_no, teacher_id_no)
+                     VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
                 );
                 $stmt->bind_param(
-                    'sssssssss',
+                    'ssssssss',
                     $name,
                     $email,
                     $role,
@@ -315,8 +268,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $status,
                     $studentIdNo,
                     $staffIdNo,
-                    $teacherIdNo,
-                    $idDocument
+                    $teacherIdNo
                 );
                 $stmt->execute();
                 $userId = (int)$conn->insert_id;
@@ -431,8 +383,7 @@ if ($editId && $editId > 0) {
                     WHEN LOWER(u.role) = 'teacher' THEN u.teacher_id_no
                     WHEN LOWER(u.role) = 'staff' THEN u.staff_id_no
                     ELSE NULL
-                END AS login_id,
-                u.id_document
+                END AS login_id
          FROM users u
          LEFT JOIN admin adm ON adm.email = u.email AND LOWER(u.role) = 'administrator'
          WHERE u.id = ? LIMIT 1"
@@ -455,8 +406,7 @@ $sql = "SELECT u.id, u.name, u.email, u.role, u.status,
                    WHEN LOWER(u.role) = 'teacher' THEN u.teacher_id_no
                    WHEN LOWER(u.role) = 'staff' THEN u.staff_id_no
                    ELSE NULL
-               END AS login_id,
-               u.id_document
+               END AS login_id
         FROM users u
         LEFT JOIN admin adm ON adm.email = u.email AND LOWER(u.role) = 'administrator'";
 
@@ -532,7 +482,6 @@ $adminProfileInitials = adminProfileInitials($username);
             <p class="admin-nav-label">ADMIN MENU</p>
             <a href="admin_dashboard.php"><img class="ui-icon" src="../../image/icon-dashboard.svg?v=20261201-grid-icon" alt="" aria-hidden="true"> Dashboard</a>
             <a href="user_management.php" class="active" aria-current="page"><img class="ui-icon" src="../../image/icon-users.svg" alt="" aria-hidden="true"> User Accounts</a>
-            <a href="staff_management.php"><img class="ui-icon" src="../../image/icon-staff.svg" alt="" aria-hidden="true"> Staff Management</a>
             <a href="system_reports.php"><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"> System Reports</a>
             <a href="system_settings.php"><img class="ui-icon" src="../../image/icon-settings.svg" alt="" aria-hidden="true"> Security &amp; Settings</a>
             <?php require __DIR__ . '/sidebar-profile.php'; ?>
@@ -576,7 +525,7 @@ $adminProfileInitials = adminProfileInitials($username);
                         : 'Select a role (Administrator, Staff, Student, or Teacher). Leave the password blank to automatically generate a temporary password.' ?>
                 </p>
 
-                <form action="user_management.php" method="POST" enctype="multipart/form-data">
+                <form action="user_management.php" method="POST">
                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                     <input type="hidden" name="action" value="save">
                     <input type="hidden" name="id" value="<?= e($editingUser['id'] ?? 0) ?>">
@@ -612,15 +561,7 @@ $adminProfileInitials = adminProfileInitials($username);
                         </div>
 
                         <div class="um-field">
-                            <label for="id_document">ID / Credential Upload (JPG, PNG, PDF)</label>
-                            <input type="file" id="id_document" name="id_document" accept=".jpg,.jpeg,.png,.pdf">
-                            <?php if (!empty($editingUser['id_document'])): ?>
-                                <small class="um-help"><a href="../../<?= e($editingUser['id_document']) ?>" target="_blank">View uploaded ID</a></small>
-                            <?php endif; ?>
-                        </div>
-
-                        <div class="um-field">
-                            <label for="password"><?= $editingUser ? 'New Password (Optional)' : 'Password (Optional - Auto-generated if blank)' ?></label>
+                            <label for="password"><?= $editingUser ? 'New Password (Optional)' : 'Password' ?></label>
                             <input type="password" id="password" name="password" minlength="8"
                                 autocomplete="new-password"
                                 placeholder="<?= $editingUser ? 'Leave blank to keep current password' : 'Leave blank to auto-generate' ?>">
@@ -638,24 +579,6 @@ $adminProfileInitials = adminProfileInitials($username);
                             <button class="um-btn um-light" type="reset">Clear Form</button>
                         <?php endif; ?>
                     </div>
-                </form>
-            </section>
-
-            <section class="um-panel" id="csv-import">
-                <h2 class="um-heading">Upload User CSV</h2>
-                <p class="um-subtitle">
-                    Create or update accounts in bulk. The <strong>ID</strong> becomes the login ID and <strong>birthdate</strong> becomes the initial password.
-                    Accounts imported from the CSV must change their password after first login.
-                </p>
-                <div class="um-csv-example">
-                    id,name,role,birthdate,email,course_year<br>
-                    2026-0001,Juan Dela Cruz,Student,2005-06-15,,BSIT-1
-                </div>
-                <form action="import_user_roster.php" method="POST" enctype="multipart/form-data" class="um-roster-form">
-                    <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
-                    <label for="roster_csv">CSV File</label>
-                    <input type="file" id="roster_csv" name="roster_csv" accept=".csv,text/csv" required>
-                    <button type="submit" class="um-btn um-primary">Upload and Create Users</button>
                 </form>
             </section>
 

@@ -42,10 +42,14 @@ $filterYear = trim((string)($_GET['academic_year'] ?? ''));
 
 $columns = $conn->query('SHOW COLUMNS FROM medical_examinations');
 $hasAcademicYear = false;
+$hasBloodType = false;
 if ($columns) {
     while ($column = $columns->fetch_assoc()) {
         if ($column['Field'] === 'academic_year') {
             $hasAcademicYear = true;
+        }
+        if ($column['Field'] === 'blood_type') {
+            $hasBloodType = true;
         }
     }
 }
@@ -53,6 +57,10 @@ if (!$hasAcademicYear) {
     @$conn->query("ALTER TABLE medical_examinations ADD COLUMN academic_year VARCHAR(20) NULL AFTER examination_date");
     $hasAcademicYear = true;
 }
+if (!$hasBloodType) {
+    $conn->query('ALTER TABLE medical_examinations ADD COLUMN blood_type VARCHAR(10) NULL AFTER blood_pressure');
+}
+$bloodTypeOptions = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-', 'Unknown'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!hash_equals($csrf, (string)($_POST['csrf_token'] ?? ''))) {
@@ -121,6 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $weight = trim((string)($_POST['weight_kg'] ?? ''));
             $temperature = trim((string)($_POST['temperature'] ?? ''));
             $bloodPressure = trim((string)($_POST['blood_pressure'] ?? ''));
+            $bloodType = trim((string)($_POST['blood_type'] ?? ''));
             $physical = trim((string)($_POST['physical_examination'] ?? ''));
             $assessment = trim((string)($_POST['assessment'] ?? ''));
             $recommendations = trim((string)($_POST['recommendations'] ?? ''));
@@ -146,6 +155,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($physical === '' || mb_strlen($physical) > 5000) {
                 throw new InvalidArgumentException('Describe the physical examination conducted.');
             }
+            if ($bloodType !== '' && !in_array($bloodType, $bloodTypeOptions, true)) {
+                throw new InvalidArgumentException('Select a valid blood type.');
+            }
 
             foreach ([['Height', $height, 30, 250], ['Weight', $weight, 1, 500], ['Temperature', $temperature, 25, 45]] as [$label, $value, $min, $max]) {
                 if ($value !== '' && (!is_numeric($value) || (float)$value < $min || (float)$value > $max)) {
@@ -158,6 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $measureHeight = $height === '' ? null : $height;
             $measureWeight = $weight === '' ? null : $weight;
             $measureTemperature = $temperature === '' ? null : $temperature;
+            $measureBloodType = $bloodType === '' ? null : $bloodType;
 
             rbacEnsureClinicalHistoryTable($conn);
             $conn->begin_transaction();
@@ -171,10 +184,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             if ($id > 0) {
                 $stmt = $conn->prepare(
-                    'UPDATE medical_examinations SET student_id=?, student_id_no=?, examination_date=?, academic_year=?, height_cm=?, weight_kg=?, temperature=?, blood_pressure=?, allergies=?, current_medications=?, medical_history=?, physical_examination=?, assessment=?, recommendations=?, recorded_by=? WHERE id=?'
+                    'UPDATE medical_examinations SET student_id=?, student_id_no=?, examination_date=?, academic_year=?, height_cm=?, weight_kg=?, temperature=?, blood_pressure=?, blood_type=?, allergies=?, current_medications=?, medical_history=?, physical_examination=?, assessment=?, recommendations=?, recorded_by=? WHERE id=?'
                 );
                 $stmt->bind_param(
-                    'issssssssssssssi',
+                    'isssssssssssssssi',
                     $studentId,
                     $studentIdNo,
                     $examDate,
@@ -183,6 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $measureWeight,
                     $measureTemperature,
                     $bloodPressure,
+                    $measureBloodType,
                     $allergies,
                     $medications,
                     $history,
@@ -194,10 +208,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 );
             } else {
                 $stmt = $conn->prepare(
-                    'INSERT INTO medical_examinations (student_id, student_id_no, examination_date, academic_year, height_cm, weight_kg, temperature, blood_pressure, allergies, current_medications, medical_history, physical_examination, assessment, recommendations, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
+                    'INSERT INTO medical_examinations (student_id, student_id_no, examination_date, academic_year, height_cm, weight_kg, temperature, blood_pressure, blood_type, allergies, current_medications, medical_history, physical_examination, assessment, recommendations, recorded_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)'
                 );
                 $stmt->bind_param(
-                    'issssssssssssss',
+                    'isssssssssssssss',
                     $studentId,
                     $studentIdNo,
                     $examDate,
@@ -206,6 +220,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $measureWeight,
                     $measureTemperature,
                     $bloodPressure,
+                    $measureBloodType,
                     $allergies,
                     $medications,
                     $history,
@@ -376,6 +391,7 @@ $records = $stmt->get_result();
                 <div class="sp-field"><label for="weight_kg">Weight (kg)</label><input id="weight_kg" name="weight_kg" type="number" min="1" max="500" step="0.01" value="<?= e($editing['weight_kg'] ?? '') ?>" placeholder="If measured"></div>
                 <div class="sp-field"><label for="temperature">Temperature (°C)</label><input id="temperature" name="temperature" type="number" min="25" max="45" step="0.1" value="<?= e($editing['temperature'] ?? '') ?>" placeholder="If measured"></div>
                 <div class="sp-field"><label for="blood_pressure">Blood Pressure</label><input id="blood_pressure" name="blood_pressure" maxlength="20" value="<?= e($editing['blood_pressure'] ?? '') ?>" placeholder="If measured"></div>
+                <div class="sp-field"><label for="blood_type">Blood Type</label><select id="blood_type" name="blood_type"><option value="">Not recorded</option><?php foreach ($bloodTypeOptions as $bloodTypeOption): ?><option value="<?= e($bloodTypeOption) ?>" <?= ($editing['blood_type'] ?? '') === $bloodTypeOption ? 'selected' : '' ?>><?= e($bloodTypeOption) ?></option><?php endforeach; ?></select></div>
                 <div class="sp-field sp-field-wide"><label for="physical_examination">Physical Examination / Findings <span>*</span></label><textarea id="physical_examination" name="physical_examination" rows="4" maxlength="5000" required placeholder="Document only the assessment actually performed"><?= e($editing['physical_examination'] ?? '') ?></textarea></div>
                 <div class="sp-field sp-field-wide"><label for="assessment">Health Assessment</label><textarea id="assessment" name="assessment" rows="3" maxlength="3000" placeholder="Clinic assessment summary"><?= e($editing['assessment'] ?? '') ?></textarea></div>
                 <div class="sp-field sp-field-wide"><label for="recommendations">Recommendations / Follow-Up</label><textarea id="recommendations" name="recommendations" rows="3" maxlength="3000" placeholder="Relevant recommendations, if any"><?= e($editing['recommendations'] ?? '') ?></textarea></div>
@@ -409,6 +425,7 @@ $records = $stmt->get_result();
                         if ($record['weight_kg'] !== null) $measurements[] = 'Weight: ' . e($record['weight_kg']) . ' kg';
                         if ($record['temperature'] !== null) $measurements[] = 'Temp: ' . e($record['temperature']) . ' °C';
                         if ($record['blood_pressure'] !== null && $record['blood_pressure'] !== '') $measurements[] = 'BP: ' . e($record['blood_pressure']);
+                        if ($record['blood_type'] !== null && $record['blood_type'] !== '') $measurements[] = 'Blood Type: ' . e($record['blood_type']);
                     ?>
                     <tr>
                         <td><?= e(date('M d, Y', strtotime($record['examination_date']))) ?></td>

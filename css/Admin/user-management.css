@@ -49,35 +49,6 @@
             display: block; margin-top: 6px;
             color: #64748b; font-size: 11px; line-height: 1.5;
         }
-        .um-csv-example {
-            max-width: 100%;
-            margin: -7px 0 17px;
-            padding: 12px;
-            overflow-x: auto;
-            background: #f8fafc;
-            color: #334155;
-            font-size: 11px;
-            line-height: 1.6;
-        }
-        .um-roster-form {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            gap: 12px;
-        }
-        .um-roster-form label {
-            color: #334155;
-            font-size: 12px;
-            font-weight: 700;
-        }
-        .um-roster-form input[type="file"] {
-            flex: 1 1 280px;
-            min-width: 0;
-            padding: 8px;
-            border: 1px solid #cbd5e1;
-            background: #fff;
-            color: #334155;
-        }
         .um-actions {
             display: flex; flex-wrap: wrap; align-items: center;
             gap: 8px; margin-top: 20px;

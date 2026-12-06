@@ -278,6 +278,7 @@ CREATE TABLE `medical_examinations` (
   `weight_kg` decimal(5,2) DEFAULT NULL,
   `temperature` decimal(4,1) DEFAULT NULL,
   `blood_pressure` varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
+  `blood_type` varchar(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci DEFAULT NULL,
   `allergies` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
   `current_medications` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
   `medical_history` text CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci,
