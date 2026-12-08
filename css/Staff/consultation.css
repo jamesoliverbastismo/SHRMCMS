@@ -618,6 +618,118 @@
     font-size: 22px;
 }
 
+.clinic-operation-dialog {
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    margin: 0;
+    transform: translate(-50%, -50%);
+    width: min(680px, calc(100vw - 32px));
+    max-width: none;
+    max-height: min(90vh, 760px);
+    padding: 0;
+    overflow: auto;
+    color: #1e293b;
+    background: transparent;
+    border: 0;
+}
+
+.clinic-operation-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.58);
+    backdrop-filter: blur(2px);
+}
+
+.clinic-operation-dialog-card {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #dfe6e1;
+    border-radius: 14px;
+    box-shadow: 0 24px 64px rgba(15, 23, 42, 0.28);
+}
+
+.clinic-operation-dialog-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+}
+
+.clinic-operation-dialog-heading h2 {
+    margin: 0;
+    color: #1e293b;
+    font-size: 20px;
+}
+
+.clinic-operation-dialog-heading p {
+    margin: 6px 0 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.clinic-operation-dialog-close {
+    display: grid;
+    width: 36px;
+    height: 36px;
+    flex: 0 0 auto;
+    place-items: center;
+    color: #64748b;
+    background: #f1f5f9;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 24px;
+    line-height: 1;
+}
+
+.clinic-operation-dialog-close:hover {
+    color: #0f172a;
+    background: #e2e8f0;
+}
+
+.clinic-operation-dialog-actions {
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 22px;
+}
+
+.clinic-operation-cancel,
+.clinic-operation-dialog-trigger {
+    min-height: 42px;
+    padding: 9px 16px;
+    color: #334155;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    cursor: pointer;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.clinic-operation-cancel:hover {
+    background: #e2e8f0;
+}
+
+.clinic-operation-dialog-trigger {
+    color: #fff;
+    background: #1768a5;
+    border-color: #1768a5;
+}
+
+.clinic-operation-dialog-trigger:hover {
+    background: #125582;
+}
+
+.clinic-pass-entry-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
 .referral-history {
     margin-top: 8px;
 }
@@ -1042,57 +1154,6 @@
     line-height: 1.6;
 }
 
-.clinic-pass-add-details {
-    grid-column: 2;
-    grid-row: 1;
-    justify-self: end;
-}
-
-.clinic-pass-add-details[open] {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    width: 100%;
-    padding-top: 20px;
-    border-top: 1px solid #e5eaf0;
-}
-
-.clinic-pass-add-details > summary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 44px;
-    padding: 10px 18px;
-    color: #ffffff;
-    background: #2878b8;
-    border: 1px solid #2878b8;
-    border-radius: 8px;
-    cursor: pointer;
-    font: inherit;
-    font-size: 13px;
-    font-weight: 700;
-    list-style: none;
-    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
-}
-
-.clinic-pass-add-details > summary::-webkit-details-marker {
-    display: none;
-}
-
-.clinic-pass-add-details > summary:hover {
-    background: #1f659d;
-    border-color: #1f659d;
-    transform: translateY(-1px);
-}
-
-.clinic-pass-add-details > summary:focus-visible {
-    outline: 3px solid rgba(40, 120, 184, 0.25);
-    outline-offset: 3px;
-}
-
-.clinic-pass-add-details[open] > summary {
-    margin-bottom: 18px;
-}
-
 .clinic-pass-section-heading {
     margin-bottom: 18px;
 }
@@ -1110,14 +1171,22 @@
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .clinic-pass-add-details,
-    .clinic-pass-add-details[open] {
+    .clinic-pass-entry-actions {
         grid-column: 1;
         grid-row: auto;
-        justify-self: stretch;
+        flex-direction: column;
+        align-items: stretch;
     }
 
-    .clinic-pass-add-details > summary {
+    .clinic-pass-entry-actions .clinic-operation-dialog-trigger {
         width: 100%;
+    }
+
+    .clinic-operation-dialog-card {
+        padding: 18px;
+    }
+
+    .clinic-operation-dialog .consultation-form-grid {
+        grid-template-columns: minmax(0, 1fr);
     }
 }

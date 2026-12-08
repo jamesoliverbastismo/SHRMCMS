@@ -3,6 +3,9 @@ ini_set('display_errors', '1');
 error_reporting(E_ALL);
 
 session_start();
+header('Cache-Control: no-store, no-cache, must-revalidate, max-age=0');
+header('Pragma: no-cache');
+header('Expires: 0');
 require_once __DIR__ . '/../db.php';
 require_once __DIR__ . '/../rbac_audit.php';
 require_once __DIR__ . '/admin_profile_photo.php';
@@ -26,10 +29,11 @@ function e($value): string
 
 function redirectUsers(string $message, string $type = 'success'): void
 {
-    header(
-        'Location: user_management.php?message=' .
-            urlencode($message) . '&type=' . urlencode($type)
-    );
+    $_SESSION['user_management_flash'] = [
+        'message' => $message,
+        'type' => $type === 'error' ? 'error' : 'success'
+    ];
+    header('Location: user_management.php');
     exit();
 }
 
@@ -82,8 +86,19 @@ if (empty($_SESSION['user_management_csrf'])) {
 }
 
 $csrfToken = $_SESSION['user_management_csrf'];
-$message = trim($_GET['message'] ?? '');
-$messageType = ($_GET['type'] ?? 'success') === 'error' ? 'error' : 'success';
+$message = '';
+$messageType = 'success';
+$flash = $_SESSION['user_management_flash'] ?? null;
+if (is_array($flash)) {
+    $message = trim((string)($flash['message'] ?? ''));
+    $messageType = ($flash['type'] ?? 'success') === 'error' ? 'error' : 'success';
+    unset($_SESSION['user_management_flash']);
+}
+$legacyMessage = trim($_GET['message'] ?? '');
+if ($message === '' && $legacyMessage !== '') {
+    $message = $legacyMessage;
+    $messageType = ($_GET['type'] ?? 'success') === 'error' ? 'error' : 'success';
+}
 $search = trim($_GET['search'] ?? '');
 $editingUser = null;
 $allowedRoles = ['Administrator', 'Staff', 'Student', 'Teacher'];
@@ -456,13 +471,10 @@ $adminProfileInitials = adminProfileInitials($username);
     <title>User Management | SHRCMS</title>
     <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
     <link rel="stylesheet" href="../../css/Admin/admin-dashboard.css?v=20261122-admin-page-subtitles">
-    <link rel="stylesheet" href="../../css/Admin/user-management.css?v=20261126-emphasized-fields">
+    <link rel="stylesheet" href="../../css/Admin/user-management.css?v=20261208-native-dialog">
     <link rel="stylesheet" href="../../css/Shared/portal-page-shell.css?v=20261127-role-menu-labels">
     <link rel="stylesheet" href="../../css/Admin/admin-header.css?v=20261201-shared-admin-header">
     <link rel="stylesheet" href="../../css/Admin/admin-cards.css?v=20261201-sidebar-states">
-    <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
-    <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
-    <script src="../../js/sweetalert-confirm.js" defer></script>
     <script src="../../js/shrcms-theme.js?v=20261203-unified-dark" defer></script>
 <?php require_once __DIR__ . '/../Shared/datatables-assets.php'; ?>
 </head>
@@ -485,7 +497,7 @@ $adminProfileInitials = adminProfileInitials($username);
             <a href="system_reports.php"><img class="ui-icon" src="../../image/icon-reports.svg" alt="" aria-hidden="true"> System Reports</a>
             <a href="system_settings.php"><img class="ui-icon" src="../../image/icon-settings.svg" alt="" aria-hidden="true"> Security &amp; Settings</a>
             <?php require __DIR__ . '/sidebar-profile.php'; ?>
-            <a href="../logout.php" class="logout-link" onclick="return confirm('Are you sure you want to log out?');"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout</a>
+            <a href="../logout.php" class="logout-link" data-confirm-dialog="Are you sure you want to log out?"><img class="ui-icon" src="../../image/icon-logout.svg" alt="" aria-hidden="true"> Logout</a>
         </nav>
     </aside>
 
@@ -496,12 +508,6 @@ $adminProfileInitials = adminProfileInitials($username);
         ?>
 
         <div class="um-content">
-            <?php if ($message !== ''): ?>
-                <div class="um-alert <?= $messageType === 'error' ? 'um-alert-error' : 'um-alert-success' ?>" role="status">
-                    <?= e($message) ?>
-                </div>
-            <?php endif; ?>
-
             <div class="um-cards">
                 <div class="um-card">
                     <span>Total User Accounts</span>
@@ -517,7 +523,11 @@ $adminProfileInitials = adminProfileInitials($username);
                 </div>
             </div>
 
+            <?php if (!$editingUser): ?>
+            <section class="um-panel" id="user-form" style="display:none">
+            <?php else: ?>
             <section class="um-panel" id="user-form">
+            <?php endif; ?>
                 <h2 class="um-heading"><?= $editingUser ? 'Edit User Account' : 'Add New User' ?></h2>
                 <p class="um-subtitle">
                     <?= $editingUser
@@ -585,6 +595,9 @@ $adminProfileInitials = adminProfileInitials($username);
             <section class="um-panel">
                 <h2 class="um-heading">Registered User Accounts</h2>
                 <p class="um-subtitle">Search, edit, activate, or deactivate accounts. Deactivated profiles and linked records are retained.</p>
+                <?php if (!$editingUser): ?>
+                    <button type="button" class="um-btn um-primary" data-open-add-dialog="user-form">+ Add User</button>
+                <?php endif; ?>
 
                 <form class="um-search" method="GET" action="user_management.php">
                     <input type="search" name="search" value="<?= e($search) ?>"
@@ -638,7 +651,7 @@ $adminProfileInitials = adminProfileInitials($username);
                                                 </form>
 
                                                 <form method="POST" action="user_management.php"
-                                                    onsubmit="return confirm('Deactivate this account? Its profile and linked records will be retained.');">
+                                                    data-confirm-dialog="Deactivate this account? Its profile and linked records will be retained.">
                                                     <input type="hidden" name="csrf_token" value="<?= e($csrfToken) ?>">
                                                     <input type="hidden" name="action" value="delete">
                                                     <input type="hidden" name="id" value="<?= (int)$user['id'] ?>">
@@ -662,7 +675,96 @@ $adminProfileInitials = adminProfileInitials($username);
         </div>
     </main>
 
-<script src="../../js/site-interactions.js" defer></script>
+<script src="../../js/site-interactions.js?v=20261208-add-dialog-fix" defer></script>
+<dialog class="um-dialog" id="um-action-dialog" aria-labelledby="um-dialog-title">
+    <form method="dialog" class="um-dialog-card">
+        <h2 id="um-dialog-title">Confirm action</h2>
+        <p id="um-dialog-message"></p>
+        <div class="um-dialog-actions">
+            <button type="button" class="um-btn um-light" id="um-dialog-cancel">Cancel</button>
+            <button type="button" class="um-btn um-primary" id="um-dialog-confirm">Continue</button>
+        </div>
+    </form>
+</dialog>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const dialog = document.getElementById('um-action-dialog');
+    const title = document.getElementById('um-dialog-title');
+    const message = document.getElementById('um-dialog-message');
+    const cancel = document.getElementById('um-dialog-cancel');
+    const confirm = document.getElementById('um-dialog-confirm');
+    let confirmedAction = null;
+
+    function openDialog(dialogTitle, dialogMessage, confirmLabel, cancelLabel, action) {
+        title.textContent = dialogTitle;
+        message.textContent = dialogMessage;
+        confirm.textContent = confirmLabel || 'Continue';
+        cancel.textContent = cancelLabel || 'Cancel';
+        cancel.hidden = cancelLabel === null;
+        confirmedAction = action || null;
+        dialog.showModal();
+        cancel.hidden ? confirm.focus() : cancel.focus();
+    }
+
+    confirm.addEventListener('click', function () {
+        const action = confirmedAction;
+        confirmedAction = null;
+        dialog.close();
+        if (typeof action === 'function') {
+            action();
+        }
+    });
+
+    cancel.addEventListener('click', function () {
+        confirmedAction = null;
+    });
+
+    dialog.addEventListener('close', function () {
+        confirmedAction = null;
+    });
+
+    dialog.addEventListener('cancel', function () {
+        confirmedAction = null;
+    });
+
+    document.querySelectorAll('a[data-confirm-dialog]').forEach(function (link) {
+        link.addEventListener('click', function (event) {
+            event.preventDefault();
+            openDialog('Confirm action', link.dataset.confirmDialog, 'Continue', 'Cancel', function () {
+                window.location.assign(link.href);
+            });
+        });
+    });
+
+    document.querySelectorAll('form[data-confirm-dialog]').forEach(function (form) {
+        form.addEventListener('submit', function (event) {
+            if (form.dataset.swalConfirmed === 'true') {
+                delete form.dataset.swalConfirmed;
+                return;
+            }
+            event.preventDefault();
+            openDialog('Confirm action', form.dataset.confirmDialog, 'Continue', 'Cancel', function () {
+                form.dataset.swalConfirmed = 'true';
+                if (typeof form.requestSubmit === 'function') {
+                    form.requestSubmit();
+                } else {
+                    HTMLFormElement.prototype.submit.call(form);
+                }
+            });
+        });
+    });
+
+    <?php if ($message !== ''): ?>
+    openDialog(
+        <?= json_encode($messageType === 'error' ? 'Something went wrong' : 'Success') ?>,
+        <?= json_encode($message) ?>,
+        'OK',
+        null,
+        null
+    );
+    <?php endif; ?>
+});
+</script>
 </body>
 
 </html>

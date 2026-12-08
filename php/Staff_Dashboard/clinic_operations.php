@@ -508,7 +508,7 @@ try {
     <title><?= $view === 'passes' ? 'Clinic Passes' : ($view === 'referrals' ? 'Clinic Referrals' : 'Clinic Incidents') ?> - SHRCMS</title>
     <link rel="stylesheet" href="../../css/Shared/style.css?v=20261122-steady-buttons">
     <link rel="stylesheet" href="../../css/Staff/staff-dashboard.css?v=20261201-staff-header-search-fix">
-    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261201-clinic-pass-panels">
+    <link rel="stylesheet" href="../../css/Staff/consultation.css?v=20261208-centered-clinic-dialogs">
     <link rel="stylesheet" href="../../node_modules/sweetalert2/dist/sweetalert2.min.css">
     <link rel="stylesheet" href="../../css/Staff/staff-portal-theme.css?v=20261201-staff-header-radius-fix">
     <script src="../../node_modules/sweetalert2/dist/sweetalert2.all.min.js" defer></script>
@@ -575,41 +575,14 @@ try {
                     <h2>Clinic Pass &amp; Return-to-Class</h2>
                     <p>Issue clinic passes and record when a student returns to class. This does not make a medical-clearance decision.</p>
                 </div>
-                <details class="clinic-pass-add-details" <?= $messageType === 'error' ? 'open' : '' ?>>
-                    <summary>Add Clinic Pass</summary>
-                    <form method="POST" action="clinic_operations.php" class="consultation-form clinic-pass-form">
-                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-                        <input type="hidden" name="action" value="issue_pass">
-                        <div class="consultation-form-grid">
-                            <div class="consultation-field">
-                                <label for="clinic_pass_student_id">Student ID No. *</label>
-                                <input id="clinic_pass_student_id" type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
-                            </div>
-                            <div class="consultation-field">
-                                <label for="clinic_pass_date">Pass Date/Time *</label>
-                                <input id="clinic_pass_date" type="datetime-local" name="pass_date" required value="<?= e(date('Y-m-d\TH:i')) ?>">
-                            </div>
-                            <div class="consultation-field">
-                                <label for="clinic_pass_status">Pass Status</label>
-                                <select id="clinic_pass_status" name="pass_status">
-                                    <option value="Issued">Issued</option>
-                                    <option value="Sent Home">Sent Home</option>
-                                    <option value="Referred">Referred</option>
-                                </select>
-                            </div>
-                            <div class="consultation-field">
-                                <label for="clinic_pass_authorization">Authorization Status</label>
-                                <select id="clinic_pass_authorization" name="authorization_status">
-                                    <option value="Authorized">Authorized</option>
-                                    <option value="Pending">Pending</option>
-                                </select>
-                            </div>
-                        </div>
-                        <div class="consultation-form-footer">
-                            <button type="submit" class="consultation-submit">Issue Clinic Pass</button>
-                        </div>
-                    </form>
-                </details>
+                <div class="clinic-pass-entry-actions">
+                    <button type="button" class="clinic-operation-dialog-trigger" data-open-clinic-dialog="clinic-referral-dialog">
+                        Add Referral
+                    </button>
+                    <button type="button" class="clinic-operation-dialog-trigger" data-open-clinic-dialog="clinic-pass-dialog">
+                        Add Clinic Pass
+                    </button>
+                </div>
             </div>
         </section>
 
@@ -674,44 +647,14 @@ try {
         <!-- REFERRALS -->
         <section class="consultation-panel">
             <h2>Referral Management &amp; Follow-Up</h2>
+            <button type="button" class="clinic-operation-dialog-trigger" data-open-clinic-dialog="clinic-referral-dialog">
+                Add Referral
+            </button>
             <div class="referral-tracking-stats">
                 <article><span>Pending Follow-Up</span><strong><?= number_format($referralStats['pending']) ?></strong></article>
                 <article><span>Overdue</span><strong><?= number_format($referralStats['overdue']) ?></strong></article>
                 <article><span>Closed</span><strong><?= number_format($referralStats['closed']) ?></strong></article>
             </div>
-            <form method="POST" action="clinic_operations.php" class="consultation-form clinic-referral-form">
-                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-                <input type="hidden" name="action" value="add_referral">
-                <div class="consultation-form-grid">
-                    <div class="consultation-field">
-                        <label>Student ID No. *</label>
-                        <input type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
-                    </div>
-                    <div class="consultation-field">
-                        <label>Referral Date *</label>
-                        <input type="date" name="referral_date" required value="<?= e(date('Y-m-d')) ?>">
-                    </div>
-                    <div class="consultation-field full-width">
-                        <label>Destination *</label>
-                        <input type="text" name="destination" required placeholder="e.g., Partner Hospital / City Health Unit / Guardian">
-                    </div>
-                    <div class="consultation-field full-width">
-                        <label>Referral Reason *</label>
-                        <textarea name="reason" rows="2" required placeholder="Reason for external referral"></textarea>
-                    </div>
-                    <div class="consultation-field full-width consultation-checkbox-field">
-                        <label for="action_required">Follow-up action required</label>
-                        <input id="action_required" type="checkbox" name="action_required" value="1" checked>
-                    </div>
-                    <div class="consultation-field">
-                        <label>Follow-Up Due Date</label>
-                        <input type="date" name="follow_up_due_date" value="<?= e(date('Y-m-d', strtotime('+7 days'))) ?>">
-                    </div>
-                </div>
-                <div class="consultation-form-footer">
-                    <button type="submit" class="consultation-submit">Save Referral</button>
-                </div>
-            </form>
 
             <form method="GET" action="clinic_operations.php" class="consultation-search-form clinic-operations-search">
                 <input type="hidden" name="view" value="referrals">
@@ -792,46 +735,9 @@ try {
         <!-- INCIDENT & FIRST-AID -->
         <section class="consultation-panel">
             <h2>Incident &amp; First-Aid Documentation</h2>
-            <form method="POST" action="clinic_operations.php" class="consultation-form clinic-incident-form">
-                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-                <input type="hidden" name="action" value="add_incident">
-                <div class="consultation-form-grid">
-                    <div class="consultation-field">
-                        <label>Student ID No. *</label>
-                        <input type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
-                    </div>
-                    <div class="consultation-field">
-                        <label>Incident Date/Time *</label>
-                        <input type="datetime-local" name="incident_datetime" required value="<?= e(date('Y-m-d\TH:i')) ?>">
-                    </div>
-                    <div class="consultation-field">
-                        <label>Location *</label>
-                        <input type="text" name="location" required placeholder="e.g., Campus Gym / Corridor">
-                    </div>
-                    <div class="consultation-field">
-                        <label>Follow-Up Status</label>
-                        <select name="follow_up_status">
-                            <option value="Open">Open</option>
-                            <option value="Resolved">Resolved</option>
-                        </select>
-                    </div>
-                    <div class="consultation-field full-width">
-                        <label>Reported Circumstances *</label>
-                        <textarea name="circumstances" rows="2" required placeholder="Describe incident details"></textarea>
-                    </div>
-                    <div class="consultation-field full-width">
-                        <label>First-Aid Actions Provided *</label>
-                        <textarea name="first_aid_action" rows="2" required placeholder="Describe first-aid care provided"></textarea>
-                    </div>
-                    <div class="consultation-field full-width consultation-checkbox-field">
-                        <label for="referral_needed">Referral needed</label>
-                        <input id="referral_needed" type="checkbox" name="referral_needed" value="1">
-                    </div>
-                </div>
-                <div class="consultation-form-footer">
-                    <button type="submit" class="consultation-submit">Save Incident Record</button>
-                </div>
-            </form>
+            <button type="button" class="clinic-operation-dialog-trigger" data-open-clinic-dialog="clinic-incident-dialog">
+                Add Incident Record
+            </button>
 
             <form method="GET" action="clinic_operations.php" class="consultation-search-form clinic-operations-search">
                 <input type="hidden" name="view" value="incidents">
@@ -880,6 +786,172 @@ try {
         </section>
         <?php endif; ?>
     </main>
+<dialog class="clinic-operation-dialog" id="clinic-pass-dialog" aria-labelledby="clinic-pass-dialog-title">
+    <div class="clinic-operation-dialog-card">
+        <div class="clinic-operation-dialog-heading">
+            <div>
+                <h2 id="clinic-pass-dialog-title">Add Clinic Pass</h2>
+                <p>Issue a clinic pass and track the student's return to class.</p>
+            </div>
+            <button type="button" class="clinic-operation-dialog-close" data-close-clinic-dialog aria-label="Close dialog">&times;</button>
+        </div>
+        <form method="POST" action="clinic_operations.php" class="consultation-form clinic-pass-form">
+            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+            <input type="hidden" name="action" value="issue_pass">
+            <div class="consultation-form-grid">
+                <div class="consultation-field">
+                    <label for="clinic_pass_student_id">Student ID No. *</label>
+                    <input id="clinic_pass_student_id" type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
+                </div>
+                <div class="consultation-field">
+                    <label for="clinic_pass_date">Pass Date/Time *</label>
+                    <input id="clinic_pass_date" type="datetime-local" name="pass_date" required value="<?= e(date('Y-m-d\TH:i')) ?>">
+                </div>
+                <div class="consultation-field">
+                    <label for="clinic_pass_status">Pass Status</label>
+                    <select id="clinic_pass_status" name="pass_status">
+                        <option value="Issued">Issued</option>
+                        <option value="Sent Home">Sent Home</option>
+                        <option value="Referred">Referred</option>
+                    </select>
+                </div>
+                <div class="consultation-field">
+                    <label for="clinic_pass_authorization">Authorization Status</label>
+                    <select id="clinic_pass_authorization" name="authorization_status">
+                        <option value="Authorized">Authorized</option>
+                        <option value="Pending">Pending</option>
+                    </select>
+                </div>
+            </div>
+            <div class="consultation-form-footer clinic-operation-dialog-actions">
+                <button type="button" class="clinic-operation-cancel" data-close-clinic-dialog>Cancel</button>
+                <button type="submit" class="consultation-submit">Issue Clinic Pass</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<dialog class="clinic-operation-dialog" id="clinic-referral-dialog" aria-labelledby="clinic-referral-dialog-title">
+    <div class="clinic-operation-dialog-card">
+        <div class="clinic-operation-dialog-heading">
+            <div>
+                <h2 id="clinic-referral-dialog-title">Add Referral</h2>
+                <p>Record the destination and follow-up details for this referral.</p>
+            </div>
+            <button type="button" class="clinic-operation-dialog-close" data-close-clinic-dialog aria-label="Close dialog">&times;</button>
+        </div>
+        <form method="POST" action="clinic_operations.php" class="consultation-form clinic-referral-form">
+            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+            <input type="hidden" name="action" value="add_referral">
+            <div class="consultation-form-grid">
+                <div class="consultation-field">
+                    <label for="referral_student_id">Student ID No. *</label>
+                    <input id="referral_student_id" type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
+                </div>
+                <div class="consultation-field">
+                    <label for="referral_date">Referral Date *</label>
+                    <input id="referral_date" type="date" name="referral_date" required value="<?= e(date('Y-m-d')) ?>">
+                </div>
+                <div class="consultation-field full-width">
+                    <label for="referral_destination">Destination *</label>
+                    <input id="referral_destination" type="text" name="destination" required placeholder="e.g., Partner Hospital / City Health Unit / Guardian">
+                </div>
+                <div class="consultation-field full-width">
+                    <label for="referral_reason">Referral Reason *</label>
+                    <textarea id="referral_reason" name="reason" rows="3" required placeholder="Reason for external referral"></textarea>
+                </div>
+                <div class="consultation-field full-width consultation-checkbox-field">
+                    <label for="action_required">Follow-up action required</label>
+                    <input id="action_required" type="checkbox" name="action_required" value="1" checked>
+                </div>
+                <div class="consultation-field">
+                    <label for="follow_up_due_date">Follow-Up Due Date</label>
+                    <input id="follow_up_due_date" type="date" name="follow_up_due_date" value="<?= e(date('Y-m-d', strtotime('+7 days'))) ?>">
+                </div>
+            </div>
+            <div class="consultation-form-footer clinic-operation-dialog-actions">
+                <button type="button" class="clinic-operation-cancel" data-close-clinic-dialog>Cancel</button>
+                <button type="submit" class="consultation-submit">Save Referral</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<dialog class="clinic-operation-dialog" id="clinic-incident-dialog" aria-labelledby="clinic-incident-dialog-title">
+    <div class="clinic-operation-dialog-card">
+        <div class="clinic-operation-dialog-heading">
+            <div>
+                <h2 id="clinic-incident-dialog-title">Add Incident Record</h2>
+                <p>Document the incident and first-aid actions provided.</p>
+            </div>
+            <button type="button" class="clinic-operation-dialog-close" data-close-clinic-dialog aria-label="Close dialog">&times;</button>
+        </div>
+        <form method="POST" action="clinic_operations.php" class="consultation-form clinic-incident-form">
+            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+            <input type="hidden" name="action" value="add_incident">
+            <div class="consultation-form-grid">
+                <div class="consultation-field">
+                    <label for="incident_student_id">Student ID No. *</label>
+                    <input id="incident_student_id" type="text" name="student_id_no" required placeholder="e.g., 2026-0001">
+                </div>
+                <div class="consultation-field">
+                    <label for="incident_datetime">Incident Date/Time *</label>
+                    <input id="incident_datetime" type="datetime-local" name="incident_datetime" required value="<?= e(date('Y-m-d\TH:i')) ?>">
+                </div>
+                <div class="consultation-field">
+                    <label for="incident_location">Location *</label>
+                    <input id="incident_location" type="text" name="location" required placeholder="e.g., Campus Gym / Corridor">
+                </div>
+                <div class="consultation-field">
+                    <label for="incident_follow_up_status">Follow-Up Status</label>
+                    <select id="incident_follow_up_status" name="follow_up_status">
+                        <option value="Open">Open</option>
+                        <option value="Resolved">Resolved</option>
+                    </select>
+                </div>
+                <div class="consultation-field full-width">
+                    <label for="incident_circumstances">Reported Circumstances *</label>
+                    <textarea id="incident_circumstances" name="circumstances" rows="2" required placeholder="Describe incident details"></textarea>
+                </div>
+                <div class="consultation-field full-width">
+                    <label for="incident_first_aid_action">First-Aid Actions Provided *</label>
+                    <textarea id="incident_first_aid_action" name="first_aid_action" rows="2" required placeholder="Describe first-aid care provided"></textarea>
+                </div>
+                <div class="consultation-field full-width consultation-checkbox-field">
+                    <label for="incident_referral_needed">Referral needed</label>
+                    <input id="incident_referral_needed" type="checkbox" name="referral_needed" value="1">
+                </div>
+            </div>
+            <div class="consultation-form-footer clinic-operation-dialog-actions">
+                <button type="button" class="clinic-operation-cancel" data-close-clinic-dialog>Cancel</button>
+                <button type="submit" class="consultation-submit">Save Incident Record</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    document.querySelectorAll('[data-open-clinic-dialog]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+            const dialog = document.getElementById(trigger.dataset.openClinicDialog);
+            if (!(dialog instanceof HTMLDialogElement)) return;
+            dialog.showModal();
+            const firstField = dialog.querySelector('input:not([type="hidden"]), select, textarea');
+            if (firstField instanceof HTMLElement) firstField.focus();
+        });
+    });
+
+    document.querySelectorAll('[data-close-clinic-dialog]').forEach(function (trigger) {
+        trigger.addEventListener('click', function () {
+            trigger.closest('dialog').close();
+        });
+    });
+
+    document.querySelectorAll('.clinic-operation-dialog').forEach(function (dialog) {
+        dialog.addEventListener('click', function (event) {
+            if (event.target === dialog) dialog.close();
+        });
+    });
+});
+</script>
 <script src="../../js/site-interactions.js" defer></script>
 </body>
 </html>

@@ -608,7 +608,7 @@ sendSecurityHeaders();
                     <span aria-current="page">Health Documentation</span>
                 </p>
                 <h1>Health Documentation</h1>
-                <a class="hd-button hd-button-primary hd-header-add-button" href="#walk-in-certificate">Add Med Cert</a>
+                <button type="button" class="hd-button hd-button-primary hd-header-add-button" data-open-add-dialog="walk-in-certificate">Add Med Cert</button>
             </div>
             <?php require __DIR__ . '/staff-header-controls.php'; ?>
         </header>
@@ -752,7 +752,7 @@ sendSecurityHeaders();
                 </div>
             </section>
 
-            <section class="hd-panel" id="walk-in-certificate">
+            <section class="hd-panel" id="walk-in-certificate" style="display:none">
                 <div class="hd-panel-heading">
                     <div>
                         <h2>Walk-in Medical Certificate</h2>
@@ -918,7 +918,7 @@ sendSecurityHeaders();
 
     </main>
 
-<script src="../../js/site-interactions.js" defer></script>
+<script src="../../js/site-interactions.js?v=20261208-add-dialog-fix" defer></script>
 </body>
 
 </html>

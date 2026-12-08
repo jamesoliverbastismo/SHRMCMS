@@ -377,7 +377,11 @@ $records = $stmt->get_result();
     <?php if ($success !== ''): ?><div class="sp-alert sp-alert-success"><?= e($success) ?></div><?php endif; ?>
     <?php if ($error !== ''): ?><div class="sp-alert sp-alert-error"><?= e($error) ?></div><?php endif; ?>
 
+    <?php if (!$editing): ?>
+    <section class="sp-panel" id="examination-form" style="display:none">
+    <?php else: ?>
     <section class="sp-panel" id="examination-form">
+    <?php endif; ?>
         <div class="sp-panel-heading"><div><h2><?= $editing ? 'Edit Examination Record' : 'Add Examination Record' ?></h2><p>Record only examinations completed by clinic personnel. SHRCMS stores staff-entered information; it does not diagnose, prescribe, or make medical-clearance decisions.</p></div><?php if ($editing): ?><a class="sp-button sp-button-light" href="medical_examinations.php">Cancel Edit</a><?php endif; ?></div>
         <form method="POST" action="medical_examinations.php" class="sp-form">
             <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
@@ -406,6 +410,9 @@ $records = $stmt->get_result();
     <section class="sp-panel">
         <div class="sp-panel-heading sp-list-heading">
             <div><h2>Examination History</h2><p>Filter records by student, date, or academic year.</p></div>
+            <?php if (!$editing): ?>
+                <button type="button" class="sp-button sp-button-primary" data-open-add-dialog="examination-form">+ Add Examination</button>
+            <?php endif; ?>
             <form class="sp-search" method="GET" action="medical_examinations.php">
                 <input type="search" name="search" value="<?= e($search) ?>" placeholder="Student ID or name">
                 <input type="date" name="date" value="<?= e($filterDate) ?>" aria-label="Examination date">
@@ -445,6 +452,7 @@ $records = $stmt->get_result();
         </div>
     </section>
 </main>
+<script src="../../js/site-interactions.js?v=20261208-add-dialog-fix" defer></script>
 </body>
 </html>
 <?php $stmt->close(); $conn->close(); ?>

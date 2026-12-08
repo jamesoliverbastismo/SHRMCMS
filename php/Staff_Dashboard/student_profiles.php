@@ -633,7 +633,11 @@ if ($editing) {
         <?php if ($successMsg !== ''): ?><div class="sp-alert sp-alert-success"><?= e($successMsg) ?></div><?php endif; ?>
         <?php if ($errorMsg !== ''): ?><div class="sp-alert sp-alert-error"><?= e($errorMsg) ?></div><?php endif; ?>
 
+        <?php if (!$editing): ?>
+        <section class="sp-panel" id="student-profile-form" style="display:none">
+        <?php else: ?>
         <section class="sp-panel" id="student-profile-form">
+        <?php endif; ?>
             <div class="sp-panel-heading">
                 <div><h2><?= $editing ? 'Edit Student Profile' : 'Add Student Profile' ?></h2><p><?= $editing ? 'Update the selected student record.' : 'Register a student in the clinic management system.' ?></p></div>
                 <?php if ($editing): ?><a class="sp-button sp-button-light" href="student_profiles.php">Cancel Edit</a><?php endif; ?>
@@ -709,6 +713,9 @@ if ($editing) {
         <section class="sp-panel">
             <div class="sp-panel-heading">
                 <div><h2>Registered Student Profiles</h2><p>Search and manage student records.</p></div>
+                <?php if (!$editing): ?>
+                    <button type="button" class="sp-button sp-button-primary" data-open-add-dialog="student-profile-form">+ Add Student Profile</button>
+                <?php endif; ?>
                 <form method="GET" action="student_profiles.php" class="sp-search">
                     <input type="text" name="search" value="<?= e($search) ?>" placeholder="Search ID, name, course, contact, email...">
                     <button type="submit" class="sp-button sp-button-light">Search</button>
@@ -766,6 +773,6 @@ if ($editing) {
         </section>
     </main>
     <script src="../../js/student_profile_age.js"></script>
-</body>
+<script src="../../js/site-interactions.js?v=20261208-add-dialog-fix" defer></script>
 </body>
 </html>

@@ -4,6 +4,61 @@
  */
 
 document.addEventListener('DOMContentLoaded', () => {
+    const addDialogStates = new WeakMap();
+    const addProcessTriggers = document.querySelectorAll('[data-open-add-dialog]');
+
+    addProcessTriggers.forEach((trigger) => {
+        trigger.dataset.addDialogBound = 'true';
+        trigger.addEventListener('click', () => {
+            const panelId = trigger.dataset.openAddDialog;
+            const panel = document.getElementById(panelId);
+            if (!panel) return;
+
+            let state = addDialogStates.get(panel);
+            if (!state) {
+                const dialog = document.createElement('dialog');
+                dialog.className = 'shrcms-add-dialog';
+
+                const closeButton = document.createElement('button');
+                closeButton.type = 'button';
+                closeButton.className = 'shrcms-add-dialog-close';
+                closeButton.setAttribute('aria-label', 'Close dialog');
+                closeButton.innerHTML = '&times;';
+
+                state = {
+                    dialog,
+                    closeButton,
+                    originalParent: panel.parentElement,
+                    originalNextSibling: panel.nextElementSibling,
+                    originalDisplay: panel.style.display
+                };
+                addDialogStates.set(panel, state);
+
+                dialog.appendChild(closeButton);
+                document.body.appendChild(dialog);
+
+                const closeDialog = () => {
+                    dialog.close();
+                    state.originalParent.insertBefore(panel, state.originalNextSibling);
+                    panel.style.display = state.originalDisplay;
+                };
+
+                closeButton.addEventListener('click', closeDialog);
+                dialog.addEventListener('cancel', (event) => {
+                    event.preventDefault();
+                    closeDialog();
+                });
+                dialog.addEventListener('click', (event) => {
+                    if (event.target === dialog) closeDialog();
+                });
+            }
+
+            panel.style.display = '';
+            state.dialog.appendChild(panel);
+            state.dialog.showModal();
+        });
+    });
+
     const doneStatusText = [
         'done', 'completed', 'complete', 'closed', 'resolved', 'returned',
         'approved', 'active', 'no further action needed', 'class return confirmed',

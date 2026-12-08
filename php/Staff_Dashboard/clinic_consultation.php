@@ -508,7 +508,11 @@ $profilePhotoUrl = staffProfilePhotoUrl();
             </article>
         </section>
 
-        <section class="consultation-panel">
+        <?php if ($edit_id > 0): ?>
+        <section class="consultation-panel" id="consultation-record-form">
+        <?php else: ?>
+        <section class="consultation-panel" id="consultation-record-form" style="display:none">
+        <?php endif; ?>
             <div class="consultation-panel-heading">
                 <div class="consultation-heading-icon"><img class="ui-icon" src="../../image/icon-medical.svg" alt="" aria-hidden="true"></div>
                 <div>
@@ -603,6 +607,9 @@ $profilePhotoUrl = staffProfilePhotoUrl();
                     <h2>Clinic Visit &amp; Consultation History</h2>
                     <p>Search and review prior visits for continuity of documentation.</p>
                 </div>
+                <?php if ($edit_id === 0): ?>
+                    <button type="button" class="consultation-submit" data-open-add-dialog="consultation-record-form">+ Record Clinic Visit</button>
+                <?php endif; ?>
                 <span class="record-count"><?= count($consultations) ?> records shown</span>
             </div>
 
@@ -724,6 +731,7 @@ $profilePhotoUrl = staffProfilePhotoUrl();
         updateRemarksCount();
     </script>
 
+<script src="../../js/site-interactions.js?v=20261208-add-dialog-fix" defer></script>
 </body>
 
 </html>

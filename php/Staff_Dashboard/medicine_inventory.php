@@ -543,7 +543,7 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
             <?php endif; ?>
         <?php endif; ?>
 
-        <section class="consultation-panel">
+        <section class="consultation-panel" id="medicine-add-form" style="display:none">
             <div class="consultation-panel-heading">
                 <div class="consultation-heading-icon"><img class="ui-icon" src="../../image/icon-add.svg" alt="" aria-hidden="true"></div>
                 <div>
@@ -619,6 +619,7 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
                     <h2>Inventory Stock List &amp; Adjustments</h2>
                     <p>Filter items and record stock-in or stock-out adjustments.</p>
                 </div>
+                <button type="button" class="consultation-submit" data-open-add-dialog="medicine-add-form">+ Add Medicine / Supply</button>
                 <span class="record-count"><?= count($medicines) ?> items shown</span>
             </div>
 
@@ -726,6 +727,7 @@ $soonLimitStr = date('Y-m-d', strtotime('+30 days'));
         </section>
     </main>
 
+<script src="../../js/site-interactions.js?v=20261208-add-dialog-fix" defer></script>
 </body>
 
 </html>

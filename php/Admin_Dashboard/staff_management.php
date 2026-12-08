@@ -447,7 +447,11 @@ $teacher_result = $conn->query(
                 </div>
             </section>
 
+            <?php if (!$editing_staff): ?>
+            <section class="staff-panel" id="staff-form" style="display:none">
+            <?php else: ?>
             <section class="staff-panel" id="staff-form">
+            <?php endif; ?>
                 <div class="staff-panel-heading">
                     <div>
                         <h3><?= $editing_staff ? 'Edit Staff Member' : 'Add New Clinic Staff' ?></h3>
@@ -527,6 +531,9 @@ $teacher_result = $conn->query(
                         <h3>Clinic Staff List</h3>
                         <p>Search, edit, and manage registered clinic personnel.</p>
                     </div>
+                    <?php if (!$editing_staff): ?>
+                        <button type="button" class="staff-btn staff-btn-primary" data-open-add-dialog="staff-form">+ Add Staff</button>
+                    <?php endif; ?>
 
                     <form class="staff-search" method="GET" action="staff_management.php">
                         <input type="search" name="search" value="<?= e($search) ?>"
@@ -602,6 +609,42 @@ $teacher_result = $conn->query(
         </div>
     </main>
 
+<script src="../../js/site-interactions.js?v=20261208-add-dialog-fix" defer></script>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const trigger = document.querySelector('[data-open-add-dialog="staff-form"]');
+    const panel = document.getElementById('staff-form');
+
+    if (!trigger || !panel || trigger.dataset.addDialogBound === 'true') return;
+
+    trigger.addEventListener('click', function () {
+        let dialog = document.getElementById('staff-add-dialog');
+        if (!dialog) {
+            dialog = document.createElement('dialog');
+            dialog.id = 'staff-add-dialog';
+            dialog.className = 'shrcms-add-dialog';
+            dialog.innerHTML = '<button type="button" class="shrcms-add-dialog-close" aria-label="Close dialog">&times;</button>';
+            document.body.appendChild(dialog);
+
+            dialog.querySelector('.shrcms-add-dialog-close').addEventListener('click', function () {
+                dialog.close();
+                panel.style.display = 'none';
+            });
+            dialog.addEventListener('cancel', function (event) {
+                event.preventDefault();
+                dialog.close();
+                panel.style.display = 'none';
+            });
+        }
+
+        if (panel.parentElement !== dialog) {
+            dialog.appendChild(panel);
+        }
+        panel.style.display = '';
+        dialog.showModal();
+    });
+});
+</script>
 </body>
 
 </html>
